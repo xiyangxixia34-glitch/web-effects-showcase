@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文字遮罩与镂空特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #090a0f;
+      --card: #12151e;
+      --border: #23293a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 980px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 模式切换按钮栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #090a0f;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ================= 核心文字遮罩与镂空舞台 ================= */
+    .mask-stage {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: #06070a;
+      overflow: hidden;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    /* 底层实时动态流体画布（充当内嵌动态视频源） */
+    #fluid-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* 遮罩视图容器（按模式切换显示） */
+    .mask-view {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .mask-view.active {
+      display: flex;
+    }
+
+    /* --- 模式 1：CSS 流光渐变填充文字笔画 --- */
+    .gradient-clip-text {
+      font-size: clamp(3.2rem, 8.5vw, 6.2rem);
+      font-weight: 900;
+      letter-spacing: 4px;
+      line-height: 1.08;
+      background: linear-gradient(
+        115deg,
+        #38bdf8 0%,
+        #a855f7 25%,
+        #f43f5e 50%,
+        #facc15 75%,
+        #38bdf8 100%
+      );
+      background-size: 250% 250%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: flowGradient 5s linear infinite;
+    }
+
+    @keyframes flowGradient {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .sub-caption {
+      margin-top: 12px;
+      font-family: monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    /* --- 模式 2：黑底镂空文字窗（透过文字直接看底层动态星云流体） --- */
+    .view-cutout-dark {
+      background: #07080c;
+      mix-blend-mode: multiply; /* 黑底变透明，白字区域透出底层色彩 */
+    }
+
+    .cutout-white-text {
+      font-size: clamp(3.4rem, 9vw, 6.6rem);
+      font-weight: 900;
+      letter-spacing: 6px;
+      line-height: 1.05;
+      color: #ffffff;
+    }
+
+    /* --- 模式 3：反相浅色剪纸镂空窗（亮色幕布挖出透明文字孔洞） --- */
+    .view-cutout-light {
+      background: #f1f5f9;
+      mix-blend-mode: screen; /* 白底保留，黑字区域挖空透出底层动态画面 */
+    }
+
+    .cutout-black-text {
+      font-size: clamp(3.4rem, 9vw, 6.6rem);
+      font-weight: 900;
+      letter-spacing: 6px;
+      line-height: 1.05;
+      color: #000000;
+    }
+
+    /* 底部静态原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 165px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--accent);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #09 · TEXT MASKING & CUTOUT</span>
+      <h1>文字遮罩与镂空透视特效</h1>
+      <p>切换下方按钮，体验流光渐变填充、黑底视频镂空窗以及浅色剪纸透视三种遮罩模式</p>
+    </header>
+
+    <!-- 3 种遮罩模式切换器 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-target="view-gradient">1. 流光极光渐变遮罩</button>
+      <button class="mode-btn" data-target="view-dark-cutout">2. 暗黑动态流体镂空</button>
+      <button class="mode-btn" data-target="view-light-cutout">3. 浅色剪纸反相透视</button>
+    </div>
+
+    <!-- 核心文字遮罩展示舞台 -->
+    <div class="mask-stage" id="mask-stage">
+      <!-- 底层：实时渲染的高帧率极光波浪 + 粒子流体画布 -->
+      <canvas id="fluid-canvas"></canvas>
+
+      <!-- 视图 1：CSS background-clip: text 流光渐变 -->
+      <div class="mask-view active" id="view-gradient">
+        <div class="gradient-clip-text">AURORA FLOW</div>
+        <div class="sub-caption">[ CSS BACKGROUND-CLIP: TEXT · ANIMATED GRADIENT ]</div>
+      </div>
+
+      <!-- 视图 2：黑底镂空（透过文字笔画直接看见底层流体画布） -->
+      <div class="mask-view view-cutout-dark" id="view-dark-cutout">
+        <div class="cutout-white-text">COSMOS</div>
+      </div>
+
+      <!-- 视图 3：浅色幕布反相镂空（白底黑字 mix-blend-mode: screen 挖空透视） -->
+      <div class="mask-view view-cutout-light" id="view-light-cutout">
+        <div class="cutout-black-text">VISION</div>
+      </div>
+    </div>
+
+    <!-- 纯静态原理说明框 -->
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>CSS 背景裁剪（background-clip）</h3>
+          <p>将超大尺寸的动态流光渐变背景绑定在文字容器上，通过 background-clip: text 将背景精确裁剪进文字笔画内部。</p>
+        </div>
+        <span class="card-tag">BACKGROUND-CLIP: TEXT</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>混合模式视频镂空（Multiply）</h3>
+          <p>在动态 Canvas 或 MP4 视频上方覆盖纯黑背景与纯白文字层，设置 mix-blend-mode: multiply 即可实现视频穿字播放。</p>
+        </div>
+        <span class="card-tag">MIX-BLEND-MODE: MULTIPLY</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>浅色剪纸反相透视（Screen）</h3>
+          <p>使用纯白幕布搭配纯黑文字并开启 mix-blend-mode: screen，黑色笔画瞬间化作透明窗口，透出绚丽的底层画面。</p>
+        </div>
+        <span class="card-tag">MIX-BLEND-MODE: SCREEN</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('mask-stage');
+    const canvas = document.getElementById('fluid-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = 0;
+    let height = 0;
+    let tick = 0;
+    let mouseX = 0.5;
+    let mouseY = 0.5;
+
+    // 同步舞台尺寸
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      width = canvas.width = rect.width;
+      height = canvas.height = rect.height;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // 鼠标在舞台内移动时扰动极光光斑位置
+    stage.addEventListener('mousemove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      mouseX = (e.clientX - rect.left) / rect.width;
+      mouseY = (e.clientY - rect.top) / rect.height;
+    }, { passive: true });
+
+    // 预设多组高亮极光光团，为文字镂空提供绚丽流动色彩
+    const orbs = [
+      { color: '#38bdf8', rRatio: 0.45, speedX: 0.014, speedY: 0.011, phase: 0 },
+      { color: '#a855f7', rRatio: 0.48, speedX: -0.012, speedY: 0.015, phase: 1.5 },
+      { color: '#f43f5e', rRatio: 0.42, speedX: 0.016, speedY: -0.013, phase: 3.1 },
+      { color: '#facc15', rRatio: 0.38, speedX: -0.015, speedY: -0.012, phase: 4.7 },
+      { color: '#10b981', rRatio: 0.40, speedX: 0.011, speedY: 0.014, phase: 2.3 }
+    ];
+
+    // 实时渲染流体极光与闪耀星点（充当内置视频流）
+    function renderFluid() {
+      tick += 1;
+
+      // 深色底色微拖尾
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, width, height);
+
+      // 使用滤色叠加营造高饱和极光流光
+      ctx.globalCompositeOperation = 'screen';
+
+      orbs.forEach((orb, idx) => {
+        const cx = width * (0.5 + 0.36 * Math.sin(tick * orb.speedX + orb.phase) + (mouseX - 0.5) * 0.25);
+        const cy = height * (0.5 + 0.36 * Math.cos(tick * orb.speedY + orb.phase) + (mouseY - 0.5) * 0.25);
+        const radius = Math.max(width, height) * orb.rRatio;
+
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+        grad.addColorStop(0, orb.color);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 叠加流动光带波浪线
+      ctx.lineWidth = 3;
+      for (let w = 0; w < 4; w++) {
+        ctx.beginPath();
+        ctx.strokeStyle = `hsla(${(tick * 1.5 + w * 70) % 360}, 95%, 70%, 0.55)`;
+        for (let x = 0; x <= width; x += 16) {
+          const y = height * 0.5
+            + Math.sin(x * 0.012 + tick * 0.04 + w) * 48
+            + Math.cos(x * 0.02 - tick * 0.03) * 24;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(renderFluid);
+    }
+    renderFluid();
+
+    // 模式切换逻辑
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const maskViews = document.querySelectorAll('.mask-view');
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const targetId = btn.getAttribute('data-target');
+        maskViews.forEach((view) => {
+          view.classList.toggle('active', view.id === targetId);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

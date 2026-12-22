@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>无缝页面转场特效 (Page Transitions) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ================= 顶部模拟网站导航栏 ================= */
+    .navbar {
+      position: relative;
+      z-index: 50;
+      background: rgba(12, 15, 24, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+    }
+
+    .nav-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      font-family: monospace;
+      font-weight: 900;
+      font-size: 15px;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    /* 转场效果模式选择器 */
+    .effect-bar {
+      background: #0d1018;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      z-index: 40;
+    }
+
+    .effect-bar span {
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .mode-chip {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-chip.active {
+      background: #ffffff;
+      color: #080a0f;
+      border-color: #ffffff;
+      font-weight: 800;
+    }
+
+    /* ================= 虚拟单页视图容器 ================= */
+    .spa-viewport {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      position: relative;
+    }
+
+    /* 整张卡片方框均可点击触发转场 */
+    .page-view {
+      display: none;
+      max-width: 860px;
+      width: 100%;
+      border-radius: 26px;
+      padding: 52px 44px;
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+      animation: pageEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page-view:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .page-view.active {
+      display: block;
+    }
+
+    @keyframes pageEnter {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .view-home {
+      background: radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.26), transparent 55%),
+                  linear-gradient(155deg, #111a2e 0%, #0a0d16 100%);
+    }
+    .view-works {
+      background: radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.28), transparent 55%),
+                  linear-gradient(155deg, #1e1230 0%, #0c0814 100%);
+    }
+    .view-lab {
+      background: radial-gradient(circle at 85% 15%, rgba(52, 211, 153, 0.25), transparent 55%),
+                  linear-gradient(155deg, #0b2622 0%, #06100e 100%);
+    }
+    .view-about {
+      background: radial-gradient(circle at 85% 15%, rgba(244, 114, 182, 0.28), transparent 55%),
+                  linear-gradient(155deg, #291124 0%, #10070e 100%);
+    }
+
+    .page-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .page-view h2 {
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      font-weight: 900;
+      margin-bottom: 16px;
+    }
+
+    .page-view p {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 1rem;
+      line-height: 1.65;
+      max-width: 640px;
+      margin-bottom: 24px;
+    }
+
+    .click-tip {
+      font-family: monospace;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 1px;
+    }
+
+    /* ================= 三大转场遮罩层 ================= */
+    #transition-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* 1. 百叶窗条形遮罩 (8列交错升降) */
+    .blinds-container {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+    }
+
+    .blind-col {
+      background: linear-gradient(180deg, #38bdf8 0%, #3b82f6 100%);
+      transform: scaleY(0);
+      transform-origin: bottom;
+      transition: transform 0.38s cubic-bezier(0.76, 0, 0.24, 1);
+      transition-delay: calc(var(--i) * 0.032s);
+    }
+
+    .blinds-container.is-covering .blind-col {
+      transform-origin: bottom;
+      transform: scaleY(1);
+    }
+
+    .blinds-container.is-revealing .blind-col {
+      transform-origin: top;
+      transform: scaleY(0);
+    }
+
+    /* 2. 点击落点圆形波纹扩散遮罩 */
+    .ripple-circle {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #a855f7 0%, #6366f1 100%);
+      transform: translate(-50%, -50%) scale(0);
+      transition: transform 0.52s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    .ripple-circle.is-covering {
+      transform: translate(-50%, -50%) scale(160);
+    }
+
+    /* 3. 倾斜流光色块横扫遮罩 */
+    .wipe-panel {
+      position: absolute;
+      top: -10%;
+      bottom: -10%;
+      left: -135%;
+      width: 130%;
+      background: linear-gradient(90deg, #f43f5e, #ec4899, #f59e0b);
+      transform: skewX(-16deg);
+      transition: left 0.45s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+
+    .wipe-panel.is-covering {
+      left: -15%;
+    }
+
+    .wipe-panel.is-revealing {
+      left: 115%;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航栏（点击切换不同虚拟页面） -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand">EFFECT #24 · PAGE TRANSITIONS</div>
+      <nav class="nav-links" id="nav-links">
+        <button class="nav-btn active" data-page="view-home">01. 首页 HOME</button>
+        <button class="nav-btn" data-page="view-works">02. 作品集 WORKS</button>
+        <button class="nav-btn" data-page="view-lab">03. 实验室 LAB</button>
+        <button class="nav-btn" data-page="view-about">04. 关于 ABOUT</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 转场遮罩类型切换栏 -->
+  <div class="effect-bar">
+    <span>选择转场动画：</span>
+    <button class="mode-chip active" data-transition="blinds">1. 交错百叶窗帘幕</button>
+    <button class="mode-chip" data-transition="ripple">2. 指尖落点圆形波纹</button>
+    <button class="mode-chip" data-transition="wipe">3. 倾斜流光色块横扫</button>
+  </div>
+
+  <!-- 虚拟单页视图容器（点击卡片方框任意位置均可直接切换下一页） -->
+  <main class="spa-viewport">
+    <!-- 页面 1：首页 -->
+    <section class="page-view view-home active" id="view-home" data-next="view-works">
+      <span class="page-tag">PAGE 01 / HOME</span>
+      <h2>告别传统页面跳转白屏闪烁</h2>
+      <p>点击顶部导航栏任意页面，或直接点击当前卡片方框的任意位置，屏幕将通过全屏遮罩平稳覆盖当前视图，完成静默换页后优雅揭幕。</p>
+      <div class="click-tip">[ 点击卡片任意位置切换至下一页 → ]</div>
+    </section>
+
+    <!-- 页面 2：作品集 -->
+    <section class="page-view view-works" id="view-works" data-next="view-lab">
+      <span class="page-tag">PAGE 02 / SELECTED WORKS</span>
+      <h2>沉浸式作品集转场体验</h2>
+      <p>在现代单页应用（SPA）或 Barba.js / View Transitions 架构中，平滑的过渡遮罩不仅能隐藏数据加载耗时，还能赋予多页面网站连贯的电影级叙事节奏。</p>
+      <div class="click-tip">[ 点击卡片任意位置切换至下一页 → ]</div>
+    </section>
+
+    <!-- 页面 3：实验室 -->
+    <section class="page-view view-lab" id="view-lab" data-next="view-about">
+      <span class="page-tag">PAGE 03 / INTERACTIVE LAB</span>
+      <h2>指尖坐标感知波纹扩散</h2>
+      <p>切换上方的“2. 指尖落点圆形波纹”模式后再点击卡片任意位置，遮罩层会精确读取你鼠标点击的 (clientX, clientY) 坐标，从指尖处向外膨胀吞没画面。</p>
+      <div class="click-tip">[ 点击卡片任意位置切换至下一页 → ]</div>
+    </section>
+
+    <!-- 页面 4：关于 -->
+    <section class="page-view view-about" id="view-about" data-next="view-home">
+      <span class="page-tag">PAGE 04 / ABOUT & ARCHITECTURE</span>
+      <h2>状态锁防连点与双阶段时序</h2>
+      <p>转场过程严格划分为“覆盖阶段（Cover）→ 静默换页（Swap）→ 揭幕阶段（Reveal）”三步，并内置并发锁防止快速连点导致的画面卡死。</p>
+      <div class="click-tip">[ 点击卡片任意位置返回首页 ↺ ]</div>
+    </section>
+  </main>
+
+  <!-- 全屏转场遮罩容器 -->
+  <div id="transition-layer">
+    <!-- 1. 8列交错百叶窗 -->
+    <div class="blinds-container" id="blinds-layer">
+      <div class="blind-col" style="--i:0"></div>
+      <div class="blind-col" style="--i:1"></div>
+      <div class="blind-col" style="--i:2"></div>
+      <div class="blind-col" style="--i:3"></div>
+      <div class="blind-col" style="--i:4"></div>
+      <div class="blind-col" style="--i:5"></div>
+      <div class="blind-col" style="--i:6"></div>
+      <div class="blind-col" style="--i:7"></div>
+    </div>
+
+    <!-- 2. 点击落点圆形波纹 -->
+    <div class="ripple-circle" id="ripple-layer"></div>
+
+    <!-- 3. 倾斜流光色块横扫 -->
+    <div class="wipe-panel" id="wipe-layer"></div>
+  </div>
+
+  <script>
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const pageViews = document.querySelectorAll('.page-view');
+    const modeChips = document.querySelectorAll('.mode-chip');
+
+    const blindsLayer = document.getElementById('blinds-layer');
+    const rippleLayer = document.getElementById('ripple-layer');
+    const wipeLayer = document.getElementById('wipe-layer');
+
+    let currentTransition = 'blinds';
+    let currentPageId = 'view-home';
+    let isTransitioning = false;
+
+    // 切换页面视图 DOM 与导航高亮状态
+    function swapPageDOM(targetPageId) {
+      currentPageId = targetPageId;
+      pageViews.forEach((view) => {
+        view.classList.toggle('active', view.id === targetPageId);
+      });
+      navBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-page') === targetPageId);
+      });
+    }
+
+    // 核心转场调度函数
+    function navigateWithTransition(targetPageId, clickX, clickY) {
+      if (isTransitioning || targetPageId === currentPageId) return;
+      isTransitioning = true;
+
+      if (currentTransition === 'blinds') {
+        // 1. 交错百叶窗覆盖 -> 换页 -> 向上收起揭幕
+        blindsLayer.classList.remove('is-revealing');
+        blindsLayer.classList.add('is-covering');
+
+        setTimeout(() => {
+          swapPageDOM(targetPageId);
+          blindsLayer.classList.remove('is-covering');
+          blindsLayer.classList.add('is-revealing');
+
+          setTimeout(() => {
+            blindsLayer.classList.remove('is-revealing');
+            isTransitioning = false;
+          }, 620);
+        }, 620);
+
+      } else if (currentTransition === 'ripple') {
+        // 2. 指尖落点圆形波纹扩散 -> 换页 -> 收缩揭幕
+        const x = clickX || window.innerWidth / 2;
+        const y = clickY || window.innerHeight / 2;
+        rippleLayer.style.left = `${x}px`;
+        rippleLayer.style.top = `${y}px`;
+        rippleLayer.classList.add('is-covering');
+
+        setTimeout(() => {
+          swapPageDOM(targetPageId);
+          rippleLayer.classList.remove('is-covering');
+
+          setTimeout(() => {
+            isTransitioning = false;
+          }, 520);
+        }, 520);
+
+      } else if (currentTransition === 'wipe') {
+        // 3. 倾斜流光色块横扫 -> 换页 -> 继续向右滑出
+        wipeLayer.classList.remove('is-revealing');
+        wipeLayer.classList.add('is-covering');
+
+        setTimeout(() => {
+          swapPageDOM(targetPageId);
+          wipeLayer.classList.remove('is-covering');
+          wipeLayer.classList.add('is-revealing');
+
+          setTimeout(() => {
+            wipeLayer.style.transition = 'none';
+            wipeLayer.classList.remove('is-revealing');
+            void wipeLayer.offsetWidth;
+            wipeLayer.style.transition = '';
+            isTransitioning = false;
+          }, 460);
+        }, 460);
+      }
+    }
+
+    // 绑定顶部导航按钮点击
+    navBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        navigateWithTransition(btn.getAttribute('data-page'), e.clientX, e.clientY);
+      });
+    });
+
+    // 绑定卡片方框任意位置点击切换下一页
+    pageViews.forEach((view) => {
+      view.addEventListener('click', (e) => {
+        const nextPage = view.getAttribute('data-next');
+        if (nextPage) {
+          navigateWithTransition(nextPage, e.clientX, e.clientY);
+        }
+      });
+    });
+
+    // 切换三种转场遮罩模式
+    modeChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (isTransitioning) return;
+        modeChips.forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        currentTransition = chip.getAttribute('data-transition');
+      });
+    });
+  </script>
+</body>
+</html>

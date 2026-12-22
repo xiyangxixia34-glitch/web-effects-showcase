@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>堆叠洗牌卡片特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #131722;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* ================= 堆叠卡片舞台区域 ================= */
+    .deck-stage {
+      position: relative;
+      width: 340px;
+      height: 430px;
+      margin: 16px 0 36px;
+      user-select: none;
+      touch-action: none; /* 防止触屏拖拽时页面跟着上下滚动 */
+    }
+
+    .stack-card {
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.55);
+      will-change: transform, opacity;
+      cursor: grab;
+      transition: transform 0.45s cubic-bezier(0.22, 1.35, 0.36, 1),
+                  opacity 0.35s ease,
+                  filter 0.35s ease;
+    }
+
+    .stack-card:active {
+      cursor: grabbing;
+    }
+
+    /* 拖拽过程中关闭 CSS 过渡，保证 100% 零延迟跟手 */
+    .stack-card.is-dragging {
+      transition: none !important;
+    }
+
+    /* 飞出洗牌动画状态 */
+    .stack-card.is-flying {
+      transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.38s ease !important;
+      pointer-events: none;
+    }
+
+    /* 5 张不同主题渐变卡面 */
+    .theme-1 {
+      background: radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.35), transparent 55%),
+                  linear-gradient(155deg, #11192c 0%, #090d16 100%);
+    }
+    .theme-2 {
+      background: radial-gradient(circle at 85% 15%, rgba(244, 114, 182, 0.35), transparent 55%),
+                  linear-gradient(155deg, #24112c 0%, #0d0814 100%);
+    }
+    .theme-3 {
+      background: radial-gradient(circle at 85% 15%, rgba(52, 211, 153, 0.32), transparent 55%),
+                  linear-gradient(155deg, #0b2622 0%, #06100e 100%);
+    }
+    .theme-4 {
+      background: radial-gradient(circle at 85% 15%, rgba(250, 204, 21, 0.32), transparent 55%),
+                  linear-gradient(155deg, #261b0c 0%, #100b06 100%);
+    }
+    .theme-5 {
+      background: radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.35), transparent 55%),
+                  linear-gradient(155deg, #1b112e 0%, #0a0612 100%);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-emoji {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+    }
+
+    .card-index {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 1px;
+    }
+
+    .card-body h3 {
+      font-size: 1.5rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .card-body p {
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.55;
+    }
+
+    .card-footer {
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    /* 控制按钮栏 */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .action-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .action-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .action-btn.primary {
+      background: var(--accent);
+      color: #090b10;
+      border-color: var(--accent);
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #16 · STACKED SHUFFLE CARDS</span>
+      <h1>堆叠洗牌卡片特效</h1>
+      <p>用鼠标向左/右拖拽顶部卡片甩出（或直接点击顶部卡片），后排卡片会自动弹性补位</p>
+    </header>
+
+    <!-- 堆叠牌堆舞台 -->
+    <div class="deck-stage" id="deck-stage">
+      <!-- 卡片 1 -->
+      <div class="stack-card theme-1">
+        <div class="card-header">
+          <div class="card-emoji">🚀</div>
+          <span class="card-index">CARD 01 / 05</span>
+        </div>
+        <div class="card-body">
+          <h3>拖拽惯性甩出</h3>
+          <p>按住卡片向左或向右拖动，卡片会根据水平位移实时产生自然的倾角旋转；超过 110px 阈值松手即飞出洗牌。</p>
+        </div>
+        <div class="card-footer">
+          <span>DRAG OR CLICK TOP CARD</span>
+          <span>INFINITE LOOP</span>
+        </div>
+      </div>
+
+      <!-- 卡片 2 -->
+      <div class="stack-card theme-2">
+        <div class="card-header">
+          <div class="card-emoji">✨</div>
+          <span class="card-index">CARD 02 / 05</span>
+        </div>
+        <div class="card-body">
+          <h3>纵深阶梯层叠</h3>
+          <p>牌堆后方的每张卡片自动按队列索引计算缩小比例（scale）、垂直下沉偏移（translateY）与微弱旋转角，营造真实立体厚度。</p>
+        </div>
+        <div class="card-footer">
+          <span>DEPTH STACKING</span>
+          <span>CUBIC-BEZIER SPRING</span>
+        </div>
+      </div>
+
+      <!-- 卡片 3 -->
+      <div class="stack-card theme-3">
+        <div class="card-header">
+          <div class="card-emoji">🎴</div>
+          <span class="card-index">CARD 03 / 05</span>
+        </div>
+        <div class="card-body">
+          <h3>循环无缝归队</h3>
+          <p>顶部卡片飞出画面后，会自动重置透明度和位置并插入牌堆最底层，形成永不枯竭的无限循环卡片流。</p>
+        </div>
+        <div class="card-footer">
+          <span>AUTO RECYCLE DECK</span>
+          <span>ZERO DOM LEAK</span>
+        </div>
+      </div>
+
+      <!-- 卡片 4 -->
+      <div class="stack-card theme-4">
+        <div class="card-header">
+          <div class="card-emoji">⚡</div>
+          <span class="card-index">CARD 04 / 05</span>
+        </div>
+        <div class="card-body">
+          <h3>全端 Pointer 事件统一</h3>
+          <p>采用现代指针事件（Pointer Events）同时兼容桌面端鼠标拖拽与手机/平板手指滑动，无需重复编写两套逻辑。</p>
+        </div>
+        <div class="card-footer">
+          <span>POINTER EVENTS API</span>
+          <span>TOUCH & MOUSE</span>
+        </div>
+      </div>
+
+      <!-- 卡片 5 -->
+      <div class="stack-card theme-5">
+        <div class="card-header">
+          <div class="card-emoji">🔮</div>
+          <span class="card-index">CARD 05 / 05</span>
+        </div>
+        <div class="card-body">
+          <h3>未达阈值果冻回弹</h3>
+          <p>如果拖拽距离未达到触发切牌的临界点便松开鼠标，卡片会带着清脆的过冲阻尼动画弹性滑回牌堆正中央。</p>
+        </div>
+        <div class="card-footer">
+          <span>SNAP-BACK PHYSICS</span>
+          <span>60FPS GPU</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快捷操作按钮 -->
+    <div class="controls">
+      <button class="action-btn" id="btn-left">← 向左甩出</button>
+      <button class="action-btn primary" id="btn-shuffle">随机洗牌重排 ↻</button>
+      <button class="action-btn" id="btn-right">向右甩出 →</button>
+    </div>
+
+    <!-- 底部原理摘要 -->
+    <div class="info-bar">
+      <span><strong>交互支持：</strong> 自由拖拽甩出 / 点击顶部卡片切牌 / 底部按钮控制</span>
+      <span><strong>排布算法：</strong> 按数组实时索引动态计算 z-index、scale 与 translateY 阶梯</span>
+    </div>
+  </div>
+
+  <script>
+    const deckStage = document.getElementById('deck-stage');
+    let cards = Array.from(document.querySelectorAll('.stack-card'));
+    let isAnimating = false;
+
+    // 1. 根据当前数组顺序刷新所有卡片的层叠样式
+    function updateDeckLayout() {
+      cards.forEach((card, idx) => {
+        card.classList.remove('is-dragging', 'is-flying');
+        card.style.opacity = idx > 3 ? '0' : '1';
+        card.style.zIndex = cards.length - idx;
+        card.style.pointerEvents = idx === 0 ? 'auto' : 'none';
+
+        if (idx === 0) {
+          card.style.transform = 'translate3d(0px, 0px, 0px) scale(1) rotate(0deg)';
+          card.style.filter = 'brightness(1)';
+        } else {
+          // 后排卡片依次向下偏移、缩小并带微弱交替倾角
+          const yOffset = Math.min(idx, 3) * 16;
+          const scale = 1 - Math.min(idx, 3) * 0.055;
+          const tilt = idx % 2 === 1 ? -2.2 : 2.2;
+          card.style.transform = `translate3d(0px, ${yOffset}px, 0px) scale(${scale}) rotate(${tilt}deg)`;
+          card.style.filter = `brightness(${1 - Math.min(idx, 3) * 0.14})`;
+        }
+      });
+    }
+
+    // 2. 执行顶部卡片飞出并插回牌堆底部的逻辑
+    function dismissTopCard(direction = 1) {
+      if (isAnimating || cards.length === 0) return;
+      isAnimating = true;
+
+      const topCard = cards[0];
+      topCard.classList.add('is-flying');
+
+      // 飞出屏幕外并伴随大角度旋转
+      const flyX = direction * 460;
+      const flyRotate = direction * 26;
+      topCard.style.transform = `translate3d(${flyX}px, 40px, 0px) rotate(${flyRotate}deg)`;
+      topCard.style.opacity = '0';
+
+      // 后排卡片提前一步开始向前补位
+      cards.slice(1).forEach((card, subIdx) => {
+        const nextIdx = subIdx;
+        card.style.opacity = nextIdx > 3 ? '0' : '1';
+        card.style.zIndex = cards.length - nextIdx;
+        if (nextIdx === 0) {
+          card.style.transform = 'translate3d(0px, 0px, 0px) scale(1) rotate(0deg)';
+          card.style.filter = 'brightness(1)';
+        } else {
+          const yOffset = Math.min(nextIdx, 3) * 16;
+          const scale = 1 - Math.min(nextIdx, 3) * 0.055;
+          const tilt = nextIdx % 2 === 1 ? -2.2 : 2.2;
+          card.style.transform = `translate3d(0px, ${yOffset}px, 0px) scale(${scale}) rotate(${tilt}deg)`;
+          card.style.filter = `brightness(${1 - Math.min(nextIdx, 3) * 0.14})`;
+        }
+      });
+
+      setTimeout(() => {
+        // 将飞出的卡片移至数组末尾，并静默归位到牌堆最底层
+        const moved = cards.shift();
+        cards.push(moved);
+        moved.classList.remove('is-flying');
+        moved.style.transition = 'none';
+        moved.style.transform = 'translate3d(0px, 48px, 0px) scale(0.82) rotate(0deg)';
+        void moved.offsetWidth; // 强制重绘
+        moved.style.transition = '';
+
+        updateDeckLayout();
+        isAnimating = false;
+      }, 360);
+    }
+
+    // 3. 绑定鼠标/触屏拖拽与点击事件
+    let startX = 0;
+    let startY = 0;
+    let currentX = 0;
+    let currentY = 0;
+    let isDragging = false;
+
+    deckStage.addEventListener('pointerdown', (e) => {
+      if (isAnimating) return;
+      const topCard = cards[0];
+      if (!topCard.contains(e.target)) return;
+
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      currentX = 0;
+      currentY = 0;
+      topCard.classList.add('is-dragging');
+      topCard.setPointerCapture(e.pointerId);
+    });
+
+    deckStage.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      currentX = e.clientX - startX;
+      currentY = e.clientY - startY;
+
+      const topCard = cards[0];
+      const rotate = currentX * 0.065; // 随拖拽距离产生自然偏转角
+      topCard.style.transform = `translate3d(${currentX}px, ${currentY * 0.45}px, 0px) rotate(${rotate}deg)`;
+    });
+
+    function handlePointerEnd(e) {
+      if (!isDragging) return;
+      isDragging = false;
+
+      const topCard = cards[0];
+      topCard.classList.remove('is-dragging');
+
+      // 如果几乎没有移动（视作直接点击顶部卡片），默认向右甩出切牌
+      if (Math.abs(currentX) < 8 && Math.abs(currentY) < 8) {
+        dismissTopCard(1);
+        return;
+      }
+
+      // 拖拽超过 110px 阈值则甩出，否则果冻回弹归位
+      if (Math.abs(currentX) > 110) {
+        dismissTopCard(currentX > 0 ? 1 : -1);
+      } else {
+        updateDeckLayout();
+      }
+    }
+
+    deckStage.addEventListener('pointerup', handlePointerEnd);
+    deckStage.addEventListener('pointercancel', handlePointerEnd);
+
+    // 4. 底部控制按钮
+    document.getElementById('btn-left').addEventListener('click', () => dismissTopCard(-1));
+    document.getElementById('btn-right').addEventListener('click', () => dismissTopCard(1));
+    document.getElementById('btn-shuffle').addEventListener('click', () => {
+      if (isAnimating) return;
+      // 随机打乱数组顺序并刷新牌堆
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      updateDeckLayout();
+    });
+
+    // 初始化布局
+    updateDeckLayout();
+  </script>
+</body>
+</html>

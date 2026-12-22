@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>特效集 · Web Effects Showcase — 43 个零依赖网页动效</title>
+  <meta name="description" content="43 个可直接运行的网页交互特效：聚光灯、粒子拖尾、几何连线、流体水波纹、CSS 3D 隧道等。零依赖单文件，预览、复制源码，并可作为通用 Agent Skill 交给 AI 推荐与集成。">
+  <meta name="theme-color" content="#080a0f">
+  <meta property="og:title" content="特效集 · Web Effects Showcase">
+  <meta property="og:description" content="让网页，有反应。43 个零依赖交互特效 + 一个通用 AI Agent Skill。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://xiyangxixia34-glitch.github.io/web-effects-showcase/">
+  <meta property="og:site_name" content="FX INDEX · Web Effects Showcase">
+  <meta property="og:image" content="https://xiyangxixia34-glitch.github.io/web-effects-showcase/assets/social-preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="特效集 · Web Effects Showcase">
+  <meta name="twitter:description" content="43 个可直接运行的交互网页特效，装进一个通用 AI Agent Skill。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23080a0f'/%3E%3Cpath d='M18 46 32 14l14 32-14-8z' fill='%23c8ff4d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/gallery.css">
+  <script src="assets/catalog.js" defer></script>
+  <script src="assets/sources.js" defer></script>
+  <script src="assets/gallery.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#library">跳到完整特效库</a>
+  <div class="page-noise" aria-hidden="true"></div>
+
+  <header class="site-header" id="siteHeader">
+    <a class="brand" href="#top" aria-label="特效集 首页">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 24 16 5l9 19-9-4.7z" fill="currentColor"/><path d="m11.5 19.8 4.5-9.4 4.5 9.4-4.5-2.3z" fill="#080a0f"/></svg></span>
+      <span class="brand-text">FX INDEX<small>WEB EFFECTS · 43</small></span>
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#featured">精选</a>
+      <a href="#library">特效库</a>
+      <a href="#for-ai">给 AI 用</a>
+    </nav>
+    <a class="header-github" href="https://github.com/xiyangxixia34-glitch/web-effects-showcase" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.52-1.35-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.78 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.57-.3-5.27-1.29-5.27-5.72 0-1.26.45-2.3 1.18-3.1-.12-.3-.51-1.48.12-3.07 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.6.24 2.78.12 3.07.74.8 1.18 1.84 1.18 3.1 0 4.44-2.7 5.42-5.28 5.7.41.36.78 1.07.78 2.17v3.25c0 .3.2.67.8.55A11.5 11.5 0 0 0 12 .7Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="heroTitle">
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse-dot"></span>OPEN SOURCE · UNIVERSAL AGENT SKILL · 43 EFFECTS</p>
+        <h1 id="heroTitle">让网页，<br><span class="hero-accent">有反应<span class="accent-dot">。</span></span></h1>
+        <p class="hero-lead">43 个可直接运行的网页交互特效，装进一个通用 AI Agent Skill。<br class="desktop-only">看得见、点得动、复制即用——也能交给 AI 推荐、生成页面、集成进你的项目。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#library">探索全部特效<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="btn btn-ghost" href="#for-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2m0-12.8-2.2 2.2m-8.4 8.4-2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>交给 AI 使用</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt><span data-count="43">43</span></dt><dd>个独立特效</dd></div>
+          <div><dt>10</dt><dd>大交互分类</dd></div>
+          <div><dt>05</dt><dd>款编辑精选</dd></div>
+          <div><dt>0</dt><dd>运行时依赖</dd></div>
+        </dl>
+      </div>
+      <div class="hero-stage" id="heroStage" aria-label="重点特效预览拼贴">
+        <div class="stage-ring ring-one" aria-hidden="true"></div>
+        <div class="stage-ring ring-two" aria-hidden="true"></div>
+        <div class="stage-core" aria-hidden="true"><span>FX</span><small>VOL. 1.0</small></div>
+        <div class="stage-card stage-card-1" data-hero="css-3d-tunnel-gallery">
+          <img src="assets/previews/css-3d-tunnel-gallery.jpg" alt="CSS 3D 空间隧道预览" width="800" height="500">
+          <span class="stage-caption"><i></i>CSS 3D TUNNEL</span>
+        </div>
+        <div class="stage-card stage-card-2" data-hero="fluid-ripples">
+          <img src="assets/previews/fluid-ripples.jpg" alt="交互式流体水波纹预览" width="800" height="500">
+          <span class="stage-caption"><i></i>FLUID RIPPLES</span>
+        </div>
+        <div class="stage-card stage-card-3" data-hero="spotlight-secret">
+          <img src="assets/previews/spotlight-secret.jpg" alt="聚光灯反差彩蛋预览" width="800" height="500">
+          <span class="stage-caption"><i></i>SPOTLIGHT</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <div class="marquee-group"><span>SPOTLIGHT</span><i>✦</i><span>CURSOR TRAIL</span><i>✦</i><span>FLUID RIPPLES</span><i>✦</i><span>PARTICLES</span><i>✦</i><span>CSS 3D TUNNEL</span><i>✦</i><span>GLASSMORPHISM</span><i>✦</i><span>SCROLLYTELLING</span><i>✦</i><span>WEB AUDIO</span><i>✦</i><span>ZERO DEPENDENCY</span><i>✦</i></div>
+        <div class="marquee-group"><span>SPOTLIGHT</span><i>✦</i><span>CURSOR TRAIL</span><i>✦</i><span>FLUID RIPPLES</span><i>✦</i><span>PARTICLES</span><i>✦</i><span>CSS 3D TUNNEL</span><i>✦</i><span>GLASSMORPHISM</span><i>✦</i><span>SCROLLYTELLING</span><i>✦</i><span>WEB AUDIO</span><i>✦</i><span>ZERO DEPENDENCY</span><i>✦</i></div>
+      </div>
+    </div>
+
+    <section class="section featured-section" id="featured" aria-labelledby="featuredTitle">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker"><span>01</span> EDITOR'S PICKS</p>
+          <h2 id="featuredTitle">五款，先看这些<span class="heading-dot">。</span></h2>
+        </div>
+        <p class="section-desc">最出片、最有互动感的五款。每一款都可独立运行，也最适合作为页面的第一眼记忆点。</p>
+      </div>
+      <div class="featured-grid" id="featuredGrid"></div>
+    </section>
+
+    <section class="section library-section" id="library" aria-labelledby="libraryTitle">
+      <div class="section-heading library-heading">
+        <div>
+          <p class="section-kicker"><span>02</span> THE FULL LIBRARY</p>
+          <h2 id="libraryTitle">完整特效库<span class="heading-dot">。</span></h2>
+        </div>
+        <p class="section-desc">十类交互、四十三款完整源码。输入一个感觉、场景或技术词，马上找到合适的那个。</p>
+      </div>
+
+      <div class="library-toolbar">
+        <label class="search-box" for="searchInput">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="searchInput" type="search" placeholder="搜索：极光、粒子、3D 卡片、水波、AI、玻璃……" autocomplete="off" spellcheck="false" aria-describedby="resultCount">
+          <kbd>/</kbd>
+          <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索" hidden>×</button>
+        </label>
+        <button class="filter-toggle" id="filterToggle" type="button" aria-expanded="false" aria-controls="categoryPills">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          分类
+        </button>
+      </div>
+      <div class="category-pills" id="categoryPills" role="group" aria-label="按分类筛选"></div>
+      <div class="results-row">
+        <p id="resultCount" role="status" aria-live="polite">正在整理特效库…</p>
+        <button class="reset-filters" id="resetFilters" type="button" hidden>重置筛选</button>
+      </div>
+      <div class="effects-grid" id="effectsGrid"></div>
+      <div class="empty-state" id="emptyState" hidden>
+        <div class="empty-orbit" aria-hidden="true"><span>?</span></div>
+        <h3>这个灵感还没收录</h3>
+        <p>换个更短的关键词试试，例如「粒子」「悬停」「滚动」「3D」。</p>
+        <button class="btn btn-primary" id="emptyReset" type="button">查看全部 43 款特效</button>
+      </div>
+    </section>
+
+    <section class="section ai-section" id="for-ai" aria-labelledby="aiTitle">
+      <div class="ai-panel">
+        <div class="ai-glow" aria-hidden="true"></div>
+        <div class="ai-copy">
+          <p class="section-kicker light"><span>03</span> BUILT FOR AGENTS</p>
+          <h2 id="aiTitle">不只给人看，<br>也给 <span class="ai-accent">AI</span> 用<span class="heading-dot">。</span></h2>
+          <p class="ai-lead">整个合集被整理成一个通用 Agent Skill：精选目录告诉 AI「有什么、适合谁」，43 张参考卡告诉它「怎么调、怎么集成」，命令行工具让它按编号精准取用。你只要说出想要的感觉。</p>
+          <div class="ai-steps">
+            <div class="ai-step"><span>01</span><div><strong>描述场景</strong><p>“给产品首页加一个不挡按钮的粒子背景。”</p></div></div>
+            <div class="ai-step"><span>02</span><div><strong>AI 推荐并取源码</strong><p>从 43 款里匹配最合适的 1–3 个，读取集成提示。</p></div></div>
+            <div class="ai-step"><span>03</span><div><strong>生成或接入你的项目</strong><p>输出独立页面，或按你现有的 HTML / CSS / JS 结构改造。</p></div></div>
+          </div>
+          <div class="ai-actions">
+            <button class="btn btn-primary" type="button" data-copy-skill>复制安装提示<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+            <a class="btn btn-outline-light" href="https://github.com/xiyangxixia34-glitch/web-effects-showcase/tree/main/skills/web-effects-showcase" target="_blank" rel="noopener">查看 Skill 目录<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          </div>
+        </div>
+        <div class="ai-terminal" aria-label="Agent Skill 使用示例">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>agent-skill · web-effects-showcase</span><b>LIVE</b></div>
+          <div class="terminal-body">
+            <div class="terminal-comment"># 1 · 把 Skill 放进 Agent 支持的 skills 目录</div>
+            <div class="terminal-line"><span class="t-prompt">$</span><span>cp -r skills/web-effects-showcase <em>~/.agents/skills/</em></span></div>
+            <div class="terminal-gap"></div>
+            <div class="terminal-comment"># 2 · 或者让 AI 按关键词检索（无需任何依赖）</div>
+            <div class="terminal-line"><span class="t-prompt">$</span><span>python skills/web-effects-showcase/scripts/fx.py search <em>"水波 背景"</em></span></div>
+            <div class="terminal-output"><span class="t-ok">fluid-ripples</span><span>交互式流体与水波纹</span><b>★ 精选 · backgrounds</b></div>
+            <div class="terminal-output"><span class="t-ok">breathing-grid-dots</span><span>动态呼吸网格波点</span><b>backgrounds</b></div>
+            <div class="terminal-gap"></div>
+            <div class="terminal-comment"># 3 · 对 AI 说出你的想法</div>
+            <div class="terminal-prompt"><i></i><span>做一个海洋主题的产品 Hero，标题大一点，背景要有会跟着鼠标动的水波感，按钮不能被挡住。</span><b class="caret"></b></div>
+            <div class="terminal-thinking"><i></i><i></i><i></i><span>匹配到流体水波纹 + 极光渐变…</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="prompt-row" aria-label="示例提示词">
+        <button class="prompt-chip" type="button" data-prompt="我想做一个告白彩蛋页：整体很克制，鼠标移过去像手电筒一样照亮藏起来的一句话。请用适合的特效生成一个完整、可独立运行的页面。"><span>01</span>手电筒告白彩蛋<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+        <button class="prompt-chip" type="button" data-prompt="给我的 AI 产品首页加一个动态粒子几何连线背景。要求不遮挡导航和按钮、尊重减弱动态效果偏好、移动端自动降低粒子数量，并告诉我改了哪些地方。"><span>02</span>不挡按钮的粒子背景<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+        <button class="prompt-chip" type="button" data-prompt="参考这个合集里的 CSS 3D 空间隧道，给我的个人作品集做一个三个项目的沉浸式入口，保留滚动穿梭，但不要锁住整页滚动。"><span>03</span>3D 隧道作品集入口<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 24 16 5l9 19-9-4.7z" fill="currentColor"/><path d="m11.5 19.8 4.5-9.4 4.5 9.4-4.5-2.3z" fill="#080a0f"/></svg></span>
+        <div><strong>FX INDEX</strong><p>让网页，有反应。</p></div>
+      </div>
+      <div class="footer-links">
+        <a href="#featured">编辑精选</a>
+        <a href="#library">完整特效库</a>
+        <a href="#for-ai">AI 使用</a>
+        <a href="https://github.com/xiyangxixia34-glitch/web-effects-showcase" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 FX INDEX · 以 MIT 许可证开源</span>
+      <span class="footer-mono">43 FILES · 10 CATEGORIES · 0 DEPENDENCIES</span>
+      <a href="#top" class="back-top">回到顶部 ↑</a>
+    </div>
+  </footer>
+
+  <dialog class="modal preview-modal" id="previewDialog" aria-labelledby="previewTitle">
+    <div class="modal-shell">
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-category" id="previewCategory"></span>
+          <h2 id="previewTitle"></h2>
+          <span class="modal-version" id="previewVersion"></span>
+        </div>
+        <div class="modal-header-actions">
+          <button class="btn btn-small btn-modal-ghost" id="previewSourceBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>源码</button>
+          <button class="btn btn-small btn-modal-primary" id="previewCopyBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>复制 HTML</button>
+          <a class="icon-btn" id="previewOpenLink" href="#" target="_blank" rel="noopener" aria-label="在新标签页独立打开" title="在新标签页独立打开"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="关闭预览" title="关闭 (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+      </header>
+      <div class="preview-stage">
+        <iframe id="previewFrame" title="特效实时预览" loading="lazy" allow="autoplay; fullscreen; clipboard-write"></iframe>
+      </div>
+      <footer class="modal-footer">
+        <span class="live-pill"><i></i>LIVE PREVIEW · 实时运行</span>
+        <p id="previewSummary"></p>
+        <span class="modal-hint">独立打开可全屏体验完整交互 →</span>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog class="modal source-modal" id="sourceDialog" aria-labelledby="sourceTitle">
+    <div class="modal-shell">
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-category">SOURCE</span>
+          <h2 id="sourceTitle"></h2>
+          <span class="modal-version" id="sourceMeta"></span>
+        </div>
+        <div class="modal-header-actions">
+          <button class="btn btn-small btn-modal-primary" id="sourceCopyBtn" type="button">复制完整源码</button>
+          <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="关闭源码" title="关闭 (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+      </header>
+      <div class="source-scroll"><pre class="source-code" tabindex="0"><code id="sourceCode"></code></pre></div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
+  <noscript><div class="noscript">这个画廊需要启用 JavaScript 才能筛选和预览；你也可以直接打开 demos 文件夹中的独立 HTML 页面。</div></noscript>
+</body>
+</html>

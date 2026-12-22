@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双人火柴人格斗 V2 | Neon Stickman Duel</title>
+<style>
+  :root {
+    --bg-dark: #080a0f;
+    --panel-bg: #111521;
+    --p1-color: #00f0ff;
+    --p1-glow: rgba(0, 240, 255, 0.6);
+    --p2-color: #ff2a85;
+    --p2-glow: rgba(255, 42, 133, 0.6);
+    --mp-color: #ffd000;
+    --key-top: #1c2232;
+    --key-side: #0b0e16;
+    --text-main: #eaf0fa;
+    --text-dim: #7b88a8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    background-color: var(--bg-dark);
+    background-image:
+      radial-gradient(circle at 18% 18%, rgba(0, 240, 255, 0.09) 0%, transparent 45%),
+      radial-gradient(circle at 82% 18%, rgba(255, 42, 133, 0.09) 0%, transparent 45%);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px;
+    overflow-x: hidden;
+  }
+
+  /* 顶部标题与三档轴体音效切换栏 */
+  .top-bar {
+    width: 100%;
+    max-width: 1080px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .title-group h1 {
+    font-size: 19px;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, var(--p1-color), #ffffff, var(--p2-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .title-group span {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1.2px;
+  }
+
+  .controls-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .mode-btn, .reset-btn {
+    background: var(--panel-bg);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-dim);
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mode-btn:hover, .reset-btn:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.38);
+  }
+
+  .mode-btn.active {
+    color: var(--p1-color);
+    border-color: var(--p1-color);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.28);
+  }
+
+  .reset-btn {
+    color: var(--mp-color);
+    border-color: rgba(255, 208, 0, 0.45);
+  }
+
+  /* 格斗竞技场主舞台 */
+  .arena-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1080px;
+    background: #0b0e15;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.7), inset 0 0 45px rgba(0, 240, 255, 0.04);
+    overflow: hidden;
+  }
+
+  /* 顶部双人血条与蓝条 HUD */
+  .hud-overlay {
+    position: absolute;
+    top: 14px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .player-hud {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .player-hud.p2 {
+    align-items: flex-end;
+  }
+
+  .player-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .p1 .player-meta { color: var(--p1-color); text-shadow: 0 0 10px var(--p1-glow); }
+  .p2 .player-meta { color: var(--p2-color); text-shadow: 0 0 10px var(--p2-glow); }
+
+  .stat-val {
+    font-family: monospace;
+    font-size: 12px;
+    color: #fff;
+    opacity: 0.9;
+  }
+
+  .hp-track {
+    width: 100%;
+    height: 18px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+    padding: 2px;
+    overflow: hidden;
+  }
+
+  .hp-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 2px;
+    transition: width 0.1s ease-out;
+  }
+
+  .p1 .hp-fill {
+    background: linear-gradient(90deg, #0077ff, var(--p1-color));
+    box-shadow: 0 0 14px var(--p1-glow);
+  }
+
+  .p2 .hp-fill {
+    background: linear-gradient(270deg, #b30047, var(--p2-color));
+    box-shadow: 0 0 14px var(--p2-glow);
+    margin-left: auto;
+  }
+
+  .mp-track {
+    width: 74%;
+    height: 9px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid rgba(255, 208, 0, 0.35);
+    border-radius: 3px;
+    padding: 1px;
+  }
+
+  .mp-fill {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, #ff8800, var(--mp-color));
+    box-shadow: 0 0 10px rgba(255, 208, 0, 0.55);
+    border-radius: 2px;
+    transition: width 0.12s ease-out;
+  }
+
+  .p2 .mp-fill {
+    margin-left: auto;
+  }
+
+  .vs-badge {
+    background: rgba(17, 21, 33, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 900;
+    font-size: 16px;
+    color: #fff;
+    letter-spacing: 2px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.55);
+    margin-top: 4px;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 365px;
+  }
+  /* KO 胜利结算浮层 */
+  .ko-banner {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 10, 15, 0.74);
+    backdrop-filter: blur(5px);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    z-index: 10;
+  }
+
+  .ko-banner.show {
+    display: flex;
+  }
+
+  .ko-title {
+    font-size: 46px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-shadow: 0 0 28px currentColor;
+  }
+
+  .ko-sub {
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+
+  /* 底部双人拟物机械键盘底座 */
+  .deck-container {
+    width: 100%;
+    max-width: 1080px;
+    margin-top: 14px;
+    background: linear-gradient(180deg, #151a28 0%, #0d111b 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 16px 20px 22px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 18px;
+    align-items: center;
+  }
+
+  .player-pad {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pad-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .pad-p1 .pad-header { color: var(--p1-color); }
+  .pad-p2 .pad-header { color: var(--p2-color); }
+
+  .pad-clusters {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(2, 46px);
+    gap: 7px;
+  }
+
+  .skill-row {
+    display: flex;
+    gap: 9px;
+  }
+
+  /* 拟物立体键帽 */
+  .key-cap {
+    position: relative;
+    height: 46px;
+    min-width: 50px;
+    padding: 0 9px;
+    background: linear-gradient(180deg, #252c40 0%, var(--key-top) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+    box-shadow: 0 5px 0 var(--key-side), 0 8px 14px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.05s ease, box-shadow 0.05s ease, border-color 0.08s ease;
+  }
+
+  .skill-row .key-cap {
+    min-width: 64px;
+    height: 52px;
+  }
+
+  .key-main {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.1;
+  }
+
+  .key-sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* P1 键盘按下高亮 */
+  .pad-p1 .key-cap.pressed {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--key-side), 0 0 18px var(--p1-glow);
+    border-color: var(--p1-color);
+    background: linear-gradient(180deg, rgba(0, 240, 255, 0.28) 0%, #152538 100%);
+  }
+
+  .pad-p1 .key-cap.pressed .key-main,
+  .pad-p1 .key-cap.pressed .key-sub {
+    color: var(--p1-color);
+  }
+
+  /* P2 键盘按下高亮 */
+  .pad-p2 .key-cap.pressed {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--key-side), 0 0 18px var(--p2-glow);
+    border-color: var(--p2-color);
+    background: linear-gradient(180deg, rgba(255, 42, 133, 0.28) 0%, #301527 100%);
+  }
+
+  .pad-p2 .key-cap.pressed .key-main,
+  .pad-p2 .key-cap.pressed .key-sub {
+    color: var(--p2-color);
+  }
+
+  .key-cap.ult-key {
+    border-color: rgba(255, 208, 0, 0.48);
+  }
+  .key-cap.ult-key .key-sub {
+    color: var(--mp-color);
+  }
+
+  .deck-divider {
+    width: 1px;
+    height: 112px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  }
+
+  @media (max-width: 880px) {
+    .deck-container {
+      grid-template-columns: 1fr;
+    }
+    .deck-divider {
+      width: 100%;
+      height: 1px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="title-group">
+      <h1>NEON STICKMAN DUEL V2 · 笔记本双人火柴人格斗</h1>
+      <span>移动进攻 · 空中连招 · 机械轴体与街机共振音效</span>
+    </div>
+    <div class="controls-bar">
+      <button class="mode-btn active" data-sound="clicky">清脆青轴 + 街机</button>
+      <button class="mode-btn" data-sound="thock">沉稳红轴 + 重击</button>
+      <button class="mode-btn" data-sound="retro">8-Bit 复古掌机</button>
+      <button class="reset-btn" id="resetBtn">重置对局 (Esc)</button>
+    </div>
+  </div>
+
+  <div class="arena-wrapper">
+    <div class="hud-overlay">
+      <!-- P1 血条蓝条 -->
+      <div class="player-hud p1">
+        <div class="player-meta">
+          <span>P1 · 赛博蓝 (WASD + FGH)</span>
+          <span class="stat-val" id="p1StatsText">HP 100 | MP 50</span>
+        </div>
+        <div class="hp-track"><div class="hp-fill" id="p1HpBar"></div></div>
+        <div class="mp-track"><div class="mp-fill" id="p1MpBar"></div></div>
+      </div>
+
+      <div class="vs-badge">VS</div>
+
+      <!-- P2 血条蓝条 -->
+      <div class="player-hud p2">
+        <div class="player-meta">
+          <span class="stat-val" id="p2StatsText">HP 100 | MP 50</span>
+          <span>P2 · 霓虹粉 (方向键 + JKL)</span>
+        </div>
+        <div class="hp-track"><div class="hp-fill" id="p2HpBar"></div></div>
+        <div class="mp-track"><div class="mp-fill" id="p2MpBar"></div></div>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="1080" height="365"></canvas>
+
+    <!-- KO 结算界面 -->
+    <div class="ko-banner" id="koBanner">
+      <div class="ko-title" id="koTitle">P1 WINS!</div>
+      <div class="ko-sub">按下 Esc 键或点击上方「重置对局」再来一局</div>
+    </div>
+  </div>
+
+  <!-- 底部双人笔记本顺手拟物键盘面板 -->
+  <div class="deck-container">
+    <!-- P1 左侧键位区：WASD + FGH -->
+    <div class="player-pad pad-p1">
+      <div class="pad-header">
+        <span>PLAYER 1 (左手区)</span>
+        <span>支持奔跑/跳跃中出招</span>
+      </div>
+      <div class="pad-clusters">
+        <div class="dpad-grid">
+          <div></div>
+          <div class="key-cap" data-code="KeyW"><span class="key-main">W</span><span class="key-sub">跳跃</span></div>
+          <div></div>
+          <div class="key-cap" data-code="KeyA"><span class="key-main">A</span><span class="key-sub">左移</span></div>
+          <div class="key-cap" data-code="KeyS"><span class="key-main">S</span><span class="key-sub">防御</span></div>
+          <div class="key-cap" data-code="KeyD"><span class="key-main">D</span><span class="key-sub">右移</span></div>
+        </div>
+        <div class="skill-row">
+          <div class="key-cap" data-code="KeyF"><span class="key-main">F</span><span class="key-sub">疾风拳+15</span></div>
+          <div class="key-cap" data-code="KeyG"><span class="key-main">G</span><span class="key-sub">回旋踢</span></div>
+          <div class="key-cap ult-key" data-code="KeyH"><span class="key-main">H</span><span class="key-sub">冲击波(50)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deck-divider"></div>
+
+    <!-- P2 右侧键位区：方向键 + JKL -->
+    <div class="player-pad pad-p2">
+      <div class="pad-header">
+        <span>PLAYER 2 (右手区)</span>
+        <span>支持奔跑/跳跃中出招</span>
+      </div>
+      <div class="pad-clusters">
+        <div class="dpad-grid">
+          <div></div>
+          <div class="key-cap" data-code="ArrowUp"><span class="key-main">↑</span><span class="key-sub">跳跃</span></div>
+          <div></div>
+          <div class="key-cap" data-code="ArrowLeft"><span class="key-main">←</span><span class="key-sub">左移</span></div>
+          <div class="key-cap" data-code="ArrowDown"><span class="key-main">↓</span><span class="key-sub">防御</span></div>
+          <div class="key-cap" data-code="ArrowRight"><span class="key-main">→</span><span class="key-sub">右移</span></div>
+        </div>
+        <div class="skill-row">
+          <div class="key-cap" data-code="KeyJ"><span class="key-main">J</span><span class="key-sub">疾风拳+15</span></div>
+          <div class="key-cap" data-code="KeyK"><span class="key-main">K</span><span class="key-sub">回旋踢</span></div>
+          <div class="key-cap ult-key" data-code="KeyL"><span class="key-main">L</span><span class="key-sub">旋风斩(50)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+<script>
+  // ==================== 1. Web Audio API 三档机械轴 + 街机打击音效引擎 ====================
+  const AudioEngine = (() => {
+    let ctx = null;
+    let mode = 'clicky'; // 'clicky' | 'thock' | 'retro'
+    let noiseBuffer = null;
+
+    function ensureCtx() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+        // 预生成 0.5 秒白噪音缓冲，用于模拟青轴机械段落、拳风与重击爆裂音
+        const bufferSize = ctx.sampleRate * 0.5;
+        noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+    }
+
+    // 1. 机械键盘按键触发声（完全对齐三档轴体物理质感）
+    function playKeyPress(isSkill = false) {
+      ensureCtx();
+      const now = ctx.currentTime;
+
+      if (mode === 'clicky') {
+        // 清脆青轴：高频瞬态噪声 + 2400Hz 金属簧片清脆喀哒声
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(isSkill ? 3200 : 2600, now);
+        filter.Q.value = 3.5;
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.22, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + 0.025);
+
+        const osc = ctx.createOscillator();
+        const oGain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isSkill ? 1450 : 1150, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.028);
+        oGain.gain.setValueAtTime(0.12, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+        osc.connect(oGain);
+        oGain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.03);
+      } else if (mode === 'thock') {
+        // 沉稳红轴麻将音：低频厚实腔体共鸣 + 柔和触底
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isSkill ? 280 : 220, now);
+        osc.frequency.exponentialRampToValueAtTime(68, now + 0.055);
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else {
+        // 8-Bit 复古掌机方波双音阶
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(isSkill ? 660 : 440, now);
+        osc.frequency.setValueAtTime(isSkill ? 880 : 587, now + 0.025);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+    }
+
+    // 2. 挥拳/回旋踢破空呼啸声（过滤白噪音 + 音调下潜）
+    function playSwing(heavy = false) {
+      ensureCtx();
+      const now = ctx.currentTime;
+      const dur = heavy ? 0.19 : 0.12;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(heavy ? 650 : 950, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + dur);
+      filter.Q.value = 1.8;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(heavy ? 0.28 : 0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + dur + 0.01);
+    }
+
+    // 3. 拳脚命中重击 / 金属盾牌格挡音（双层低频冲击 + 爆裂噪音）
+    function playHit(heavy = false, blocked = false) {
+      ensureCtx();
+      const now = ctx.currentTime;
+
+      if (blocked) {
+        // 能量盾格挡金属清脆共鸣
+        [820, 1240].forEach((freq) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = mode === 'retro' ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.14);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        });
+        return;
+      }
+
+      // 第一层：Sub-Bass 胸口重击低音炮
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = mode === 'retro' ? 'square' : 'sine';
+      sub.frequency.setValueAtTime(heavy ? 165 : 210, now);
+      sub.frequency.exponentialRampToValueAtTime(32, now + (heavy ? 0.22 : 0.14));
+      subGain.gain.setValueAtTime(heavy ? 0.42 : 0.28, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.22 : 0.14));
+      sub.connect(subGain);
+      subGain.connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + 0.23);
+
+      // 第二层：打击瞬态爆裂噪点
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(heavy ? 2400 : 1600, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(heavy ? 0.32 : 0.2, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.11);
+    }
+
+    // 4. 必杀技释放（能量蓄力上升 + 激光冲击波）
+    function playUlt() {
+      ensureCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = mode === 'retro' ? 'square' : 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(840, now + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(120, now + 0.42);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.43);
+    }
+
+    // 5. KO 街机胜利和弦
+    function playKO() {
+      ensureCtx();
+      const now = ctx.currentTime;
+      [261.6, 329.6, 392.0, 523.2].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = mode === 'retro' ? 'square' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.36);
+      });
+    }
+
+    return { setMode, playKeyPress, playSwing, playHit, playUlt, playKO };
+  })();
+  // ==================== 2. 游戏全局常量与双人状态配置 ====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const GROUND_Y = 315;
+  const GRAVITY = 0.72;
+  const STAGE_LEFT = 45;
+  const STAGE_RIGHT = canvas.width - 45;
+
+  const MOVES = {
+    punch: { damage: 8,  mpGain: 15, mpCost: 0,  duration: 15, activeStart: 4, activeEnd: 11, range: 74, knockback: 6,  lunge: 3.2 },
+    kick:  { damage: 15, mpGain: 8,  mpCost: 0,  duration: 22, activeStart: 7, activeEnd: 16, range: 90, knockback: 11, lunge: 5.5 },
+    ult:   { damage: 28, mpGain: 0,  mpCost: 50, duration: 24, activeStart: 7, activeEnd: 13, range: 0,  knockback: 16, lunge: -2.0 }
+  };
+
+  function createFighter(id, x, facing, color, glow) {
+    return {
+      id, x, y: GROUND_Y, vx: 0, vy: 0, facing, color, glow,
+      hp: 100, maxHp: 100, mp: 50, maxMp: 100,
+      isGrounded: true, isBlocking: false,
+      attackType: null, attackFrame: 0, hasHitThisSwing: false,
+      hurtTimer: 0, walkCycle: 0
+    };
+  }
+
+  let p1 = createFighter('P1', 260, 1,  '#00f0ff', 'rgba(0, 240, 255, 0.8)');
+  let p2 = createFighter('P2', 820, -1, '#ff2a85', 'rgba(255, 42, 133, 0.8)');
+  let projectiles = [];
+  let particles = [];
+  let shockwaves = [];    // 命中冲击波光环
+  let slashArcs = [];     // 拳脚挥动霓虹光弧拖尾
+  let afterimages = [];   // 高速移动残影
+  let floatingTexts = [];
+  let screenShake = 0;
+  let hitstopFrames = 0;  // 打击顿帧，增强重击拳拳到肉的手感
+  let gameOver = false;
+
+  const keysDown = new Set();
+
+  function updateKeyVisual(code, isPressed) {
+    const keyEl = document.querySelector(`.key-cap[data-code="${code}"]`);
+    if (keyEl) keyEl.classList.toggle('pressed', isPressed);
+  }
+
+  // ==================== 3. HUD 更新与对局重置 ====================
+  function updateHUD() {
+    document.getElementById('p1HpBar').style.width = `${Math.max(0, p1.hp)}%`;
+    document.getElementById('p1MpBar').style.width = `${Math.min(100, p1.mp)}%`;
+    document.getElementById('p1StatsText').textContent = `HP ${Math.max(0, Math.ceil(p1.hp))} | MP ${Math.floor(p1.mp)}`;
+
+    document.getElementById('p2HpBar').style.width = `${Math.max(0, p2.hp)}%`;
+    document.getElementById('p2MpBar').style.width = `${Math.min(100, p2.mp)}%`;
+    document.getElementById('p2StatsText').textContent = `HP ${Math.max(0, Math.ceil(p2.hp))} | MP ${Math.floor(p2.mp)}`;
+  }
+
+  function resetGame() {
+    p1 = createFighter('P1', 260, 1,  '#00f0ff', 'rgba(0, 240, 255, 0.8)');
+    p2 = createFighter('P2', 820, -1, '#ff2a85', 'rgba(255, 42, 133, 0.8)');
+    projectiles = [];
+    particles = [];
+    shockwaves = [];
+    slashArcs = [];
+    afterimages = [];
+    floatingTexts = [];
+    screenShake = 0;
+    hitstopFrames = 0;
+    gameOver = false;
+    document.getElementById('koBanner').classList.remove('show');
+    updateHUD();
+  }
+
+  // ==================== 4. 粒子、冲击波光环与攻击触发 ====================
+  function spawnParticles(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2.5 + Math.random() * 8;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        life: 20 + Math.random() * 14,
+        maxLife: 34,
+        color,
+        size: 2.2 + Math.random() * 3.5
+      });
+    }
+    // 同步生成扩散能量冲击波圆环
+    shockwaves.push({
+      x, y,
+      radius: 8,
+      maxRadius: count > 20 ? 95 : 55,
+      color,
+      life: 14,
+      maxLife: 14
+    });
+  }
+
+  function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 38 });
+  }
+
+  function triggerAttack(fighter, type) {
+    if (gameOver || fighter.attackType || fighter.hurtTimer > 0) return;
+    const move = MOVES[type];
+    if (fighter.mp < move.mpCost) {
+      addFloatingText(fighter.x, fighter.y - 98, '蓝量不足!', '#ffd000');
+      return;
+    }
+
+    fighter.mp -= move.mpCost;
+    fighter.attackType = type;
+    fighter.attackFrame = 0;
+    fighter.hasHitThisSwing = false;
+    fighter.isBlocking = false;
+    // 出招瞬间赋予顺滑的突进速度（大招则略微后坐）
+    fighter.vx += fighter.facing * move.lunge;
+    updateHUD();
+
+    // 添加招式挥舞光弧特效
+    slashArcs.push({
+      fighter,
+      type,
+      life: move.duration - 2,
+      maxLife: move.duration - 2
+    });
+
+    if (type === 'ult') {
+      AudioEngine.playUlt();
+    } else {
+      AudioEngine.playSwing(type === 'kick');
+    }
+  }
+
+  function applyDamage(attacker, defender, rawDamage, knockback, hitX, hitY) {
+    const blocked = defender.isBlocking && defender.isGrounded;
+    const finalDmg = blocked ? Math.max(2, Math.round(rawDamage * 0.25)) : rawDamage;
+
+    defender.hp = Math.max(0, defender.hp - finalDmg);
+    defender.vx = attacker.facing * (blocked ? knockback * 0.5 : knockback);
+    if (!blocked) {
+      defender.hurtTimer = 10;
+      defender.attackType = null;
+      attacker.mp = Math.min(attacker.maxMp, attacker.mp + 6);
+      // 重击触发短暂打击顿帧与强烈震屏
+      hitstopFrames = rawDamage >= 15 ? 4 : 2;
+    }
+
+    screenShake = blocked ? 4 : (rawDamage >= 15 ? 12 : 6);
+    AudioEngine.playHit(rawDamage >= 15, blocked);
+    spawnParticles(hitX, hitY, blocked ? '#ffd000' : attacker.color, blocked ? 10 : 22);
+    addFloatingText(
+      defender.x,
+      defender.y - 98,
+      blocked ? `格挡 -${finalDmg}` : `-${finalDmg}`,
+      blocked ? '#ffd000' : '#ffffff'
+    );
+    updateHUD();
+
+    if (defender.hp <= 0 && !gameOver) {
+      gameOver = true;
+      hitstopFrames = 6;
+      AudioEngine.playKO();
+      spawnParticles(defender.x, defender.y - 45, defender.color, 48);
+      const koBanner = document.getElementById('koBanner');
+      const koTitle = document.getElementById('koTitle');
+      koTitle.textContent = `${attacker.id} WINS!`;
+      koTitle.style.color = attacker.color;
+      koBanner.classList.add('show');
+    }
+  }
+
+  // ==================== 5. 无僵直边移动边攻击物理引擎 ====================
+  function updateFighter(f, enemy, controls) {
+    // 未出招时自动面向对手
+    if (!f.attackType && f.hurtTimer <= 0 && !gameOver) {
+      f.facing = enemy.x >= f.x ? 1 : -1;
+    }
+
+    if (f.hurtTimer > 0) f.hurtTimer--;
+
+    const baseSpeed = 5.2;
+    const isStunned = gameOver || f.hurtTimer > 0;
+
+    // 仅在地面且未出招时可举盾防御
+    f.isBlocking = !isStunned && !f.attackType && f.isGrounded && keysDown.has(controls.down);
+
+    // 核心改进：攻击期间依然允许左右移动和跳跃（仅速度略微调整，不再锁定原地）
+    if (!isStunned && !f.isBlocking) {
+      const moveFactor = f.attackType ? 0.85 : 1.0;
+      if (keysDown.has(controls.left)) {
+        f.vx = f.vx * 0.45 - baseSpeed * moveFactor * 0.55;
+        f.walkCycle += 0.3;
+        if (!f.attackType) f.facing = -1;
+      } else if (keysDown.has(controls.right)) {
+        f.vx = f.vx * 0.45 + baseSpeed * moveFactor * 0.55;
+        f.walkCycle += 0.3;
+        if (!f.attackType) f.facing = 1;
+      } else {
+        f.vx *= 0.78;
+        f.walkCycle = 0;
+      }
+
+      if (keysDown.has(controls.up) && f.isGrounded) {
+        f.vy = -14.8;
+        f.isGrounded = false;
+      }
+    } else {
+      f.vx *= 0.8;
+    }
+
+    // 高速位移或攻击时生成霓虹残影
+    if (Math.abs(f.vx) > 4.2 || f.attackType === 'kick' || f.attackType === 'ult') {
+      afterimages.push({
+        x: f.x, y: f.y,
+        facing: f.facing,
+        color: f.color,
+        isBlocking: f.isBlocking,
+        attackType: f.attackType,
+        attackFrame: f.attackFrame,
+        life: 8,
+        maxLife: 8
+      });
+    }
+
+    // 攻击帧推进与判定
+    if (f.attackType) {
+      const m = MOVES[f.attackType];
+      f.attackFrame++;
+
+      if (f.attackType === 'ult' && f.attackFrame === m.activeStart && !f.hasHitThisSwing) {
+        f.hasHitThisSwing = true;
+        projectiles.push({
+          owner: f,
+          target: enemy,
+          x: f.x + f.facing * 45,
+          y: f.y - 48,
+          vx: f.facing * 13.0,
+          radius: f.id === 'P1' ? 22 : 26,
+          color: f.color,
+          damage: m.damage,
+          knockback: m.knockback,
+          spin: 0,
+          trail: []
+        });
+      }
+
+      if ((f.attackType === 'punch' || f.attackType === 'kick') &&
+          f.attackFrame >= m.activeStart &&
+          f.attackFrame <= m.activeEnd &&
+          !f.hasHitThisSwing) {
+        const hitX = f.x + f.facing * (m.range * 0.78);
+        const hitY = f.y - (f.attackType === 'punch' ? 54 : 38);
+        const dx = Math.abs(hitX - enemy.x);
+        const dy = Math.abs(hitY - (enemy.y - 45));
+
+        if (dx < m.range * 0.72 && dy < 58) {
+          f.hasHitThisSwing = true;
+          f.mp = Math.min(f.maxMp, f.mp + m.mpGain);
+          updateHUD();
+          applyDamage(f, enemy, m.damage, m.knockback, hitX, hitY);
+        }
+      }
+
+      if (f.attackFrame >= m.duration) {
+        f.attackType = null;
+        f.attackFrame = 0;
+      }
+    }
+
+    f.vy += GRAVITY;
+    f.x += f.vx;
+    f.y += f.vy;
+
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      f.isGrounded = true;
+    }
+
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+  }
+  // ==================== 6. 霓虹火柴人骨骼、残影与光弧特效绘制 ====================
+  function renderSkeleton(f, alpha = 1, overrideColor = null) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(f.x, f.y);
+
+    const isHurt = f.hurtTimer > 0 && !overrideColor;
+    const strokeCol = overrideColor || (isHurt ? '#ffffff' : f.color);
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = strokeCol;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = isHurt ? '#ffffff' : (f.glow || strokeCol);
+    ctx.shadowBlur = overrideColor ? 8 : 18;
+
+    const crouchOffset = f.isBlocking ? 14 : 0;
+    const bob = f.isGrounded && Math.abs(f.vx || 0) > 0.5 ? Math.sin((f.walkCycle || 0) * 2) * 3 : 0;
+
+    const hipY = -36 + crouchOffset + bob;
+    const shoulderY = -66 + crouchOffset + bob;
+    const headY = -82 + crouchOffset + bob;
+
+    // 1. 头部
+    ctx.beginPath();
+    ctx.arc(f.facing * 2, headY, 11, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. 躯干（出招时前倾增加力量感）
+    const lean = f.attackType ? f.facing * 7 : 0;
+    ctx.beginPath();
+    ctx.moveTo(lean, shoulderY);
+    ctx.lineTo(0, hipY);
+    ctx.stroke();
+
+    // 3. 双腿动作（含腾空飞踢/地面回旋踢）
+    const stride = f.isGrounded ? Math.sin(f.walkCycle || 0) * 15 : 12;
+    ctx.beginPath();
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(-f.facing * (8 + stride * 0.5), -18 + crouchOffset * 0.5);
+    ctx.lineTo(-f.facing * (12 + stride), 0);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, hipY);
+    if (f.attackType === 'kick' && f.attackFrame >= 5 && f.attackFrame <= 18) {
+      ctx.lineTo(f.facing * 36, hipY - 8);
+      ctx.lineTo(f.facing * 70, hipY - 14);
+    } else {
+      ctx.lineTo(f.facing * (8 + stride * 0.5), -18 + crouchOffset * 0.5);
+      ctx.lineTo(f.facing * (12 - stride), 0);
+    }
+    ctx.stroke();
+
+    // 4. 双臂动作（格挡护盾 / 疾风直拳 / 蓄力大招）
+    if (f.isBlocking) {
+      ctx.beginPath();
+      ctx.moveTo(lean, shoulderY);
+      ctx.lineTo(f.facing * 18, shoulderY + 12);
+      ctx.lineTo(f.facing * 15, shoulderY - 6);
+      ctx.stroke();
+
+      if (!overrideColor) {
+        ctx.save();
+        ctx.strokeStyle = '#ffd000';
+        ctx.shadowColor = 'rgba(255, 208, 0, 0.9)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(f.facing * 18, shoulderY + 6, 28, -0.95, 0.95, f.facing === -1);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (f.attackType === 'punch' && f.attackFrame >= 3 && f.attackFrame <= 12) {
+      ctx.beginPath();
+      ctx.moveTo(lean, shoulderY);
+      ctx.lineTo(f.facing * 60, shoulderY + 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(f.facing * 62, shoulderY + 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (f.attackType === 'ult') {
+      ctx.beginPath();
+      ctx.moveTo(lean, shoulderY);
+      ctx.lineTo(f.facing * 42, shoulderY - 4);
+      ctx.moveTo(lean, shoulderY + 4);
+      ctx.lineTo(f.facing * 42, shoulderY + 8);
+      ctx.stroke();
+    } else {
+      const armSwing = Math.cos(f.walkCycle || 0) * 8;
+      ctx.beginPath();
+      ctx.moveTo(lean, shoulderY);
+      ctx.lineTo(f.facing * 17 + armSwing, shoulderY + 14);
+      ctx.lineTo(f.facing * 24 + armSwing, shoulderY + 2);
+      ctx.moveTo(lean, shoulderY);
+      ctx.lineTo(-f.facing * 12 - armSwing, shoulderY + 16);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawStickman(f) {
+    renderSkeleton(f, 1, null);
+  }
+
+  // ==================== 7. 舞台背景、残影、光弧与大招特效 ====================
+  function drawArena() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= canvas.width; x += 50) {
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y);
+      ctx.lineTo((x - canvas.width / 2) * 1.35 + canvas.width / 2, canvas.height);
+      ctx.stroke();
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    grad.addColorStop(0, '#00f0ff');
+    grad.addColorStop(0.5, '#ffffff');
+    grad.addColorStop(1, '#ff2a85');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.65)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(20, GROUND_Y);
+    ctx.lineTo(canvas.width - 20, GROUND_Y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateAndDrawAfterimages() {
+    for (let i = afterimages.length - 1; i >= 0; i--) {
+      const img = afterimages[i];
+      img.life--;
+      const alpha = (img.life / img.maxLife) * 0.35;
+      renderSkeleton(img, alpha, img.color);
+      if (img.life <= 0) afterimages.splice(i, 1);
+    }
+  }
+
+  function updateAndDrawSlashArcs() {
+    for (let i = slashArcs.length - 1; i >= 0; i--) {
+      const arc = slashArcs[i];
+      arc.life--;
+      const f = arc.fighter;
+      const ratio = arc.life / arc.maxLife;
+
+      ctx.save();
+      ctx.translate(f.x, f.y - 46);
+      ctx.scale(f.facing, 1);
+      ctx.globalAlpha = Math.max(0, ratio);
+      ctx.strokeStyle = arc.type === 'ult' ? '#ffd000' : f.color;
+      ctx.shadowColor = arc.type === 'ult' ? '#ffd000' : f.color;
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = arc.type === 'kick' ? 6 : 4;
+
+      ctx.beginPath();
+      if (arc.type === 'punch') {
+        ctx.arc(24, -10, 44, -0.65, 0.65);
+      } else if (arc.type === 'kick') {
+        ctx.arc(22, 6, 58, -0.95, 0.85);
+      } else {
+        ctx.arc(16, 0, 50, -1.2, 1.2);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      if (arc.life <= 0) slashArcs.splice(i, 1);
+    }
+  }
+
+  function updateAndDrawProjectiles() {
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const proj = projectiles[i];
+      proj.trail.push({ x: proj.x, y: proj.y });
+      if (proj.trail.length > 8) proj.trail.shift();
+
+      proj.x += proj.vx;
+      proj.spin += 0.42;
+
+      // 绘制大招彗星能量拖尾
+      for (let t = 0; t < proj.trail.length; t++) {
+        const pt = proj.trail[t];
+        const ratio = (t + 1) / proj.trail.length;
+        ctx.save();
+        ctx.globalAlpha = ratio * 0.4;
+        ctx.fillStyle = proj.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, proj.radius * ratio * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 绘制大招主体
+      ctx.save();
+      ctx.translate(proj.x, proj.y);
+      ctx.shadowColor = proj.color;
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = proj.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+
+      if (proj.owner.id === 'P1') {
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.rotate(proj.spin);
+        for (let b = 0; b < 4; b++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, proj.radius, 0, 1.15);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      const dist = Math.hypot(proj.x - proj.target.x, proj.y - (proj.target.y - 45));
+      if (dist < proj.radius + 28) {
+        applyDamage(proj.owner, proj.target, proj.damage, proj.knockback, proj.x, proj.y);
+        projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (proj.x < -60 || proj.x > canvas.width + 60) {
+        projectiles.splice(i, 1);
+      }
+    }
+  }
+  // ==================== 8. 粒子、冲击波光环与主循环 ====================
+  function updateAndDrawFX() {
+    // 能量扩散冲击波圆环
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.life--;
+      const progress = 1 - sw.life / sw.maxLife;
+      const curRadius = sw.radius + (sw.maxRadius - sw.radius) * progress;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.strokeStyle = sw.color;
+      ctx.shadowColor = sw.color;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3.5 * (1 - progress) + 1;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, curRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+
+    // 打击火花粒子
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.28;
+      pt.life--;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.shadowColor = pt.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // 伤害与格挡飘字
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 1.2;
+      ft.life--;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / 38);
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = '#000';
+      ctx.shadowBlur = 6;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+  }
+
+  function gameLoop() {
+    // 打击顿帧处理（重击命中时短暂冻结画面增强拳肉打击感）
+    if (hitstopFrames > 0) {
+      hitstopFrames--;
+      requestAnimationFrame(gameLoop);
+      return;
+    }
+
+    ctx.save();
+    if (screenShake > 0) {
+      const dx = (Math.random() - 0.5) * screenShake * 2;
+      const dy = (Math.random() - 0.5) * screenShake * 2;
+      ctx.translate(dx, dy);
+      screenShake *= 0.82;
+      if (screenShake < 0.4) screenShake = 0;
+    }
+
+    drawArena();
+
+    updateFighter(p1, p2, { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' });
+    updateFighter(p2, p1, { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' });
+
+    updateAndDrawAfterimages();
+    drawStickman(p1);
+    drawStickman(p2);
+    updateAndDrawSlashArcs();
+    updateAndDrawProjectiles();
+    updateAndDrawFX();
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // ==================== 9. 双人笔记本顺手键盘与按钮联动绑定 ====================
+  const SKILL_CODES = new Set(['KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL']);
+
+  function handleActionTrigger(code) {
+    // P1 技能触发 (F / G / H)
+    if (code === 'KeyF') triggerAttack(p1, 'punch');
+    if (code === 'KeyG') triggerAttack(p1, 'kick');
+    if (code === 'KeyH') triggerAttack(p1, 'ult');
+
+    // P2 技能触发 (J / K / L)
+    if (code === 'KeyJ') triggerAttack(p2, 'punch');
+    if (code === 'KeyK') triggerAttack(p2, 'kick');
+    if (code === 'KeyL') triggerAttack(p2, 'ult');
+
+    // Esc 重置对局
+    if (code === 'Escape') resetGame();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+
+    if (!keysDown.has(code)) {
+      keysDown.add(code);
+      updateKeyVisual(code, true);
+      AudioEngine.playKeyPress(SKILL_CODES.has(code));
+      handleActionTrigger(code);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    keysDown.delete(code);
+    updateKeyVisual(code, false);
+  });
+
+  // 支持鼠标直接点击底部拟物键帽测试
+  document.querySelectorAll('.key-cap[data-code]').forEach((cap) => {
+    const code = cap.dataset.code;
+    cap.addEventListener('mousedown', () => {
+      keysDown.add(code);
+      updateKeyVisual(code, true);
+      AudioEngine.playKeyPress(SKILL_CODES.has(code));
+      handleActionTrigger(code);
+    });
+    const release = () => {
+      keysDown.delete(code);
+      updateKeyVisual(code, false);
+    };
+    cap.addEventListener('mouseup', release);
+    cap.addEventListener('mouseleave', release);
+  });
+
+  // 顶部三档机械轴体音效切换按钮
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      AudioEngine.setMode(btn.dataset.sound);
+      AudioEngine.playKeyPress(true);
+    });
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    AudioEngine.playKeyPress(true);
+    resetGame();
+  });
+
+  // 初始化并启动主循环
+  updateHUD();
+  requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>

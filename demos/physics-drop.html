@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D 物理掉落与碰撞特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a10;
+      --card: rgba(15, 20, 32, 0.78);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 25%, #111827 0%, #06080d 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* 背景极简参考网格 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 顶部悬浮控制栏 */
+    .top-hud {
+      position: relative;
+      z-index: 20;
+      text-align: center;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 20px 10px;
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: clamp(1.7rem, 3.8vw, 2.3rem);
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+
+    .top-hud p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .ctrl-btn.primary {
+      background: var(--accent);
+      color: #06080d;
+      border-color: var(--accent);
+    }
+
+    .ctrl-btn.active {
+      background: #a855f7;
+      color: #ffffff;
+      border-color: #a855f7;
+    }
+
+    /* 物理世界容器 */
+    #physics-world {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    /* 物理胶囊标签与圆形徽章节点 */
+    .phys-body {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 14px;
+      color: #080a10;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.55);
+      cursor: grab;
+      will-change: transform;
+    }
+
+    .phys-body:active {
+      cursor: grabbing;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部悬浮控制栏 -->
+  <div class="top-hud">
+    <span class="badge">EFFECT #31 · 2D PHYSICS DROP & THROW</span>
+    <h1>2D 物理掉落与碰撞特效</h1>
+    <p>按住任意掉落的彩色标签或徽章拖到空中甩出，或点击空白处释放爆炸冲击波</p>
+
+    <div class="controls">
+      <button class="ctrl-btn primary" id="btn-spawn">+ 空投一组新标签</button>
+      <button class="ctrl-btn" id="btn-blast">💥 底部向上炸飞</button>
+      <button class="ctrl-btn" id="btn-zero-g">🚀 零重力太空模式：关闭</button>
+      <button class="ctrl-btn" id="btn-reset">↻ 清空重置</button>
+    </div>
+  </div>
+
+  <!-- 物理刚体舞台 -->
+  <div id="physics-world"></div>
+
+  <script>
+    const worldEl = document.getElementById('physics-world');
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+    });
+
+    const TAG_PRESETS = [
+      { label: '⚡ JavaScript', bg: '#facc15', isCircle: false },
+      { label: '🎨 CSS3 Motion', bg: '#38bdf8', isCircle: false },
+      { label: '🚀 WebGL 60FPS', bg: '#f472b6', isCircle: false },
+      { label: '🧊 3D Parallax', bg: '#a855f7', isCircle: false },
+      { label: '✨ Glassmorphism', bg: '#34d399', isCircle: false },
+      { label: '🧲 Magnetic UI', bg: '#fb923c', isCircle: false },
+      { label: '🌊 Fluid Ink', bg: '#22d3ee', isCircle: false },
+      { label: '🔮 Gooey SVG', bg: '#e879f9', isCircle: false },
+      { label: '🔥', bg: '#ef4444', isCircle: true },
+      { label: '💎', bg: '#38bdf8', isCircle: true },
+      { label: '🛸', bg: '#a855f7', isCircle: true },
+      { label: '⚡', bg: '#facc15', isCircle: true }
+    ];
+
+    let bodies = [];
+    let draggedBody = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+    let throwVx = 0;
+    let throwVy = 0;
+    let isZeroG = false;
+
+    // 创建单个物理刚体并加入模拟世界
+    function createBody(preset, spawnX, spawnY) {
+      const el = document.createElement('div');
+      el.className = 'phys-body';
+      el.textContent = preset.label;
+      el.style.background = preset.bg;
+
+      if (preset.isCircle) {
+        const diameter = 58 + Math.random() * 14;
+        el.style.width = `${diameter}px`;
+        el.style.height = `${diameter}px`;
+        el.style.fontSize = '24px';
+      } else {
+        el.style.padding = '13px 22px';
+        el.style.whiteSpace = 'nowrap';
+      }
+
+      worldEl.appendChild(el);
+      const rect = el.getBoundingClientRect();
+      // 使用等效碰撞圆半径实现高效稳定的堆叠与弹性碰撞
+      const radius = preset.isCircle ? rect.width * 0.5 : Math.max(rect.width * 0.44, rect.height * 0.55);
+
+      const bodyObj = {
+        el,
+        w: rect.width,
+        h: rect.height,
+        r: radius,
+        x: spawnX,
+        y: spawnY,
+        vx: (Math.random() - 0.5) * 6,
+        vy: Math.random() * 2,
+        angle: (Math.random() - 0.5) * 0.5,
+        vAngle: (Math.random() - 0.5) * 0.04,
+        mass: radius * 0.1
+      };
+
+      // 绑定抓娃娃机抓取事件
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        draggedBody = bodyObj;
+        dragOffsetX = e.clientX - bodyObj.x;
+        dragOffsetY = e.clientY - bodyObj.y;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        throwVx = 0;
+        throwVy = 0;
+        bodyObj.vx = 0;
+        bodyObj.vy = 0;
+        bodyObj.vAngle = 0;
+        el.setPointerCapture(e.pointerId);
+      });
+
+      bodies.push(bodyObj);
+    }
+
+    // 批量空投一组物理标签
+    function spawnBatch(count = 14) {
+      for (let i = 0; i < count; i++) {
+        if (bodies.length >= 42) break;
+        const preset = TAG_PRESETS[i % TAG_PRESETS.length];
+        const sx = 120 + Math.random() * Math.max(200, width - 240);
+        const sy = -60 - i * 48;
+        createBody(preset, sx, sy);
+      }
+    }
+
+    spawnBatch(16);
+    // 全局指针移动：更新被抓取物体的位置并计算投掷惯性速度
+    window.addEventListener('pointermove', (e) => {
+      if (!draggedBody) return;
+      throwVx = (e.clientX - lastMouseX) * 0.85;
+      throwVy = (e.clientY - lastMouseY) * 0.85;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+
+      draggedBody.x = e.clientX - dragOffsetX;
+      draggedBody.y = e.clientY - dragOffsetY;
+    });
+
+    // 松手瞬间将惯性速度注入物体实现抛飞效果
+    function releaseDrag() {
+      if (!draggedBody) return;
+      draggedBody.vx = Math.max(-32, Math.min(32, throwVx));
+      draggedBody.vy = Math.max(-32, Math.min(32, throwVy));
+      draggedBody.vAngle = draggedBody.vx * 0.008;
+      draggedBody = null;
+    }
+
+    window.addEventListener('pointerup', releaseDrag);
+    window.addEventListener('pointercancel', releaseDrag);
+
+    // 点击空白处触发径向爆炸冲击波，炸飞周围标签
+    worldEl.addEventListener('pointerdown', (e) => {
+      if (e.target !== worldEl) return;
+      bodies.forEach((b) => {
+        const dx = b.x - e.clientX;
+        const dy = b.y - e.clientY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 280 && dist > 1) {
+          const impulse = (1 - dist / 280) * 24;
+          b.vx += (dx / dist) * impulse;
+          b.vy += (dy / dist) * impulse - 8;
+          b.vAngle += (Math.random() - 0.5) * 0.15;
+        }
+      });
+    });
+
+    // 2D 物理主模拟循环（重力 + 四壁边界 + 多轮物体碰撞堆叠）
+    function stepPhysics() {
+      const gravity = isZeroG ? 0 : 0.52;
+      const airFriction = isZeroG ? 0.994 : 0.992;
+      const restitution = 0.55; // 地面与墙壁弹性系数
+      const floorY = height - 16;
+
+      // 1. 积分更新速度与位置
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        if (b === draggedBody) continue;
+
+        b.vy += gravity;
+        b.vx *= airFriction;
+        b.vy *= airFriction;
+        b.vAngle *= 0.96;
+
+        b.x += b.vx;
+        b.y += b.vy;
+        b.angle += b.vAngle;
+
+        // 地面碰撞检测
+        const halfH = b.h * 0.5;
+        if (b.y + halfH > floorY) {
+          b.y = floorY - halfH;
+          b.vy *= -restitution;
+          b.vx *= 0.88; // 地面摩擦减速
+          b.vAngle = b.vx * 0.006;
+          if (Math.abs(b.vy) < 0.8) b.vy = 0;
+        }
+
+        // 零重力模式下顶部天花板反弹
+        if (isZeroG && b.y - halfH < 10) {
+          b.y = 10 + halfH;
+          b.vy *= -restitution;
+        }
+
+        // 左右墙壁碰撞检测
+        const halfW = b.w * 0.5;
+        if (b.x - halfW < 10) {
+          b.x = 10 + halfW;
+          b.vx *= -restitution;
+        } else if (b.x + halfW > width - 10) {
+          b.x = width - 10 - halfW;
+          b.vx *= -restitution;
+        }
+      }
+
+      // 2. 迭代 3 轮物体间弹性碰撞与防穿透分离，实现稳定堆叠
+      for (let iter = 0; iter < 3; iter++) {
+        for (let i = 0; i < bodies.length; i++) {
+          for (let j = i + 1; j < bodies.length; j++) {
+            const a = bodies[i];
+            const b = bodies[j];
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.r + b.r;
+
+            if (dist < minDist && dist > 0.001) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+
+              // 位置分离（若其中之一正被鼠标抓着，则只推开另一个）
+              if (a === draggedBody) {
+                b.x += nx * overlap * 2;
+                b.y += ny * overlap * 2;
+              } else if (b === draggedBody) {
+                a.x -= nx * overlap * 2;
+                a.y -= ny * overlap * 2;
+              } else {
+                a.x -= nx * overlap;
+                a.y -= ny * overlap;
+                b.x += nx * overlap;
+                b.y += ny * overlap;
+              }
+
+              // 相对速度弹性冲量交换
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+
+              if (velAlongNormal < 0) {
+                const impulse = -(1 + 0.42) * velAlongNormal * 0.5;
+                if (a !== draggedBody) {
+                  a.vx -= impulse * nx;
+                  a.vy -= impulse * ny;
+                  a.vAngle += (nx * rvy - ny * rvx) * 0.0008;
+                }
+                if (b !== draggedBody) {
+                  b.vx += impulse * nx;
+                  b.vy += impulse * ny;
+                  b.vAngle -= (nx * rvy - ny * rvx) * 0.0008;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. 将物理坐标同步渲染到 DOM 元素
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        const drawX = b.x - b.w * 0.5;
+        const drawY = b.y - b.h * 0.5;
+        b.el.style.transform = `translate3d(${drawX}px, ${drawY}px, 0) rotate(${b.angle}rad)`;
+      }
+
+      requestAnimationFrame(stepPhysics);
+    }
+
+    requestAnimationFrame(stepPhysics);
+
+    // 顶部控制按钮绑定
+    document.getElementById('btn-spawn').addEventListener('click', () => spawnBatch(10));
+
+    document.getElementById('btn-blast').addEventListener('click', () => {
+      bodies.forEach((b) => {
+        b.vy = -16 - Math.random() * 14;
+        b.vx = (Math.random() - 0.5) * 18;
+        b.vAngle = (Math.random() - 0.5) * 0.25;
+      });
+    });
+
+    const zeroGBtn = document.getElementById('btn-zero-g');
+    zeroGBtn.addEventListener('click', () => {
+      isZeroG = !isZeroG;
+      zeroGBtn.textContent = isZeroG ? '🚀 零重力太空模式：开启' : '🚀 零重力太空模式：关闭';
+      zeroGBtn.classList.toggle('active', isZeroG);
+      if (isZeroG) {
+        bodies.forEach((b) => {
+          b.vy = -2 - Math.random() * 4;
+          b.vx = (Math.random() - 0.5) * 5;
+        });
+      }
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      bodies.forEach((b) => b.el.remove());
+      bodies = [];
+      spawnBatch(16);
+    });
+  </script>
+</body>
+</html>

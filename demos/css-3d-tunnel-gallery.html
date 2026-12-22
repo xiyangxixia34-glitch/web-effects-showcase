@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSS 3D 空间隧道与画廊特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #05070d;
+      --card: rgba(14, 18, 30, 0.78);
+      --border: rgba(56, 189, 248, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    /* ================= 顶部悬浮 HUD 控制栏 ================= */
+    .top-hud {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      pointer-events: none;
+      background: linear-gradient(to bottom, rgba(5, 7, 13, 0.9) 0%, transparent 100%);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 900; margin-bottom: 6px; }
+    .top-hud p { color: var(--muted); font-size: 0.86rem; margin-bottom: 14px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #05070d; border-color: var(--accent); }
+
+    /* ================= CSS 3D 透视视口与世界 ================= */
+    .viewport-3d {
+      position: fixed;
+      inset: 0;
+      perspective: 680px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #10192e 0%, #04060b 85%);
+    }
+
+    .world-3d {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+    }
+
+    /* 远方地平线消失点发光核心 */
+    .vanishing-core {
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      transform: translate3d(-50%, -50%, -2600px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.65) 0%, rgba(168, 85, 247, 0.2) 45%, transparent 75%);
+      filter: blur(12px);
+      pointer-events: none;
+    }
+
+    /* --- 形态 1：3D 悬浮画廊展板 --- */
+    .gallery-card {
+      position: absolute;
+      width: 280px;
+      height: 340px;
+      margin-left: -140px;
+      margin-top: -170px;
+      border-radius: 20px;
+      padding: 24px;
+      background: rgba(16, 22, 36, 0.88);
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 24px rgba(56, 189, 248, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+
+    .g-art {
+      width: 100%;
+      height: 165px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      font-weight: 900;
+    }
+
+    .g-num { font-family: monospace; font-size: 11px; color: var(--accent); }
+    .gallery-card h3 { font-size: 1.15rem; margin: 4px 0; }
+    .gallery-card p { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
+
+    /* --- 形态 2：赛博超空间霓虹隧道环 --- */
+    .tunnel-ring {
+      position: absolute;
+      width: 540px;
+      height: 360px;
+      margin-left: -270px;
+      margin-top: -180px;
+      border-radius: 28px;
+      border: 3px solid rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.35), inset 0 0 24px rgba(168, 85, 247, 0.25);
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    /* 底部速度与深度指示条 */
+    .bottom-hud {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: rgba(14, 18, 30, 0.8);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .bottom-hud strong { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部悬浮 HUD 控制栏 -->
+  <div class="top-hud">
+    <span class="badge">EFFECT #38 · CSS 3D SPACE TUNNEL & GALLERY</span>
+    <h1>CSS 3D 空间隧道与画廊穿梭</h1>
+    <p>上下滑动鼠标滚轮控制前后穿梭，移动鼠标改变消失点观察视角（支持开启自动极速巡航）</p>
+
+    <div class="controls">
+      <button class="mode-btn active" data-scene="gallery">1. 3D 悬浮艺术画廊长廊</button>
+      <button class="mode-btn" data-scene="tunnel">2. 赛博超空间跃迁隧道</button>
+      <button class="mode-btn" id="cruise-btn">🚀 自动巡航穿梭：开启</button>
+    </div>
+  </div>
+
+  <!-- CSS 3D 透视视口 -->
+  <div class="viewport-3d" id="viewport-3d">
+    <div class="world-3d" id="world-3d">
+      <div class="vanishing-core"></div>
+    </div>
+  </div>
+
+  <!-- 底部坐标与速度状态栏 -->
+  <div class="bottom-hud">
+    DEPTH Z: <strong id="z-hud">0</strong> PX · VELOCITY: <strong id="vel-hud">+12</strong>
+  </div>
+
+  <script>
+    const viewport = document.getElementById('viewport-3d');
+    const world = document.getElementById('world-3d');
+    const zHud = document.getElementById('z-hud');
+    const velHud = document.getElementById('vel-hud');
+
+    const GALLERY_DATA = [
+      { icon: '🌌', title: '深空星云档案 01', desc: 'Z 轴纵深透视投影与远景雾化衰减', grad: 'linear-gradient(135deg, #0ea5e9, #3b82f6)' },
+      { icon: '🔮', title: '量子棱镜晶体 02', desc: 'CSS3 preserve-3d 独立硬件合成层', grad: 'linear-gradient(135deg, #a855f7, #ec4899)' },
+      { icon: '⚡', title: '脉冲电弧矩阵 03', desc: '鼠标位移实时重塑隧道消失点中心', grad: 'linear-gradient(135deg, #f59e0b, #ef4444)' },
+      { icon: '🧊', title: '全息几何体素 04', desc: '无尽循环模运算构建无限延伸走廊', grad: 'linear-gradient(135deg, #10b981, #06b6d4)' },
+      { icon: '🛸', title: '曲率跃迁引擎 05', desc: '滚轮惯性阻尼加速与双向穿梭体验', grad: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
+      { icon: '💎', title: '高维折射晶格 06', desc: '近景过镜平滑淡出避免遮挡视线', grad: 'linear-gradient(135deg, #ec4899, #f43f5e)' },
+      { icon: '🌊', title: '时空涟漪波纹 07', desc: '左右交错对称布展营造沉浸构图', grad: 'linear-gradient(135deg, #0284c7, #14b8a6)' },
+      { icon: '✨', title: '奇点光辉核心 08', desc: '纯前端轻量级零外部库 3D 渲染', grad: 'linear-gradient(135deg, #eab308, #f97316)' }
+    ];
+
+    let currentScene = 'gallery';
+    let autoCruise = true;
+    let elements = [];
+
+    // 隧道总纵深长度与单个元素间距
+    const TOTAL_DEPTH = 3200;
+
+    // 根据当前场景生成 3D 走廊元素
+    function buildSceneItems() {
+      // 保留远方发光核心，清空旧元素
+      Array.from(world.children).forEach((child) => {
+        if (!child.classList.contains('vanishing-core')) child.remove();
+      });
+      elements = [];
+
+      if (currentScene === 'gallery') {
+        const count = 16;
+        const stepZ = TOTAL_DEPTH / count;
+        for (let i = 0; i < count; i++) {
+          const item = GALLERY_DATA[i % GALLERY_DATA.length];
+          const isLeft = i % 2 === 0;
+          const card = document.createElement('div');
+          card.className = 'gallery-card';
+          card.innerHTML = `
+            <div class="g-art" style="background: ${item.grad};">${item.icon}</div>
+            <div>
+              <div class="g-num">EXHIBIT // #${String(i + 1).padStart(2, '0')}</div>
+              <h3>${item.title}</h3>
+              <p>${item.desc}</p>
+            </div>
+          `;
+          world.appendChild(card);
+
+          elements.push({
+            el: card,
+            baseZ: -i * stepZ,
+            x: isLeft ? -255 : 255,
+            y: (i % 3 - 1) * 28,
+            rotY: isLeft ? 22 : -22,
+            rotZ: 0
+          });
+        }
+      } else {
+        // 赛博超空间跃迁隧道：20 道螺旋旋转霓虹门框
+        const count = 20;
+        const stepZ = TOTAL_DEPTH / count;
+        const ringColors = ['#38bdf8', '#a855f7', '#f472b6', '#22d3ee'];
+        for (let i = 0; i < count; i++) {
+          const ring = document.createElement('div');
+          ring.className = 'tunnel-ring';
+          const col = ringColors[i % ringColors.length];
+          ring.style.borderColor = col;
+          ring.style.boxShadow = `0 0 24px ${col}66, inset 0 0 24px ${col}44`;
+          world.appendChild(ring);
+
+          elements.push({
+            el: ring,
+            baseZ: -i * stepZ,
+            x: 0,
+            y: 0,
+            rotY: 0,
+            rotZ: i * 14
+          });
+        }
+      }
+    }
+
+    buildSceneItems();
+    // ================= 推进速度、相机视角与无尽循环渲染 =================
+    let travelZ = 0;
+    let velocityZ = 6;
+
+    let targetOriginX = 50;
+    let targetOriginY = 50;
+    let currentOriginX = 50;
+    let currentOriginY = 50;
+
+    // 1. 鼠标滚轮控制前后穿梭速度（支持向前冲刺或向后倒退）
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      velocityZ += e.deltaY * 0.14;
+      velocityZ = Math.max(-75, Math.min(85, velocityZ));
+    }, { passive: false });
+
+    // 2. 触摸屏上下滑动控制穿梭
+    let lastTouchY = null;
+    window.addEventListener('touchstart', (e) => {
+      lastTouchY = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (lastTouchY === null) return;
+      const dy = lastTouchY - e.touches[0].clientY;
+      lastTouchY = e.touches[0].clientY;
+      velocityZ += dy * 0.45;
+    }, { passive: true });
+
+    // 3. 鼠标移动平滑改变 3D 隧道消失点视角 (perspective-origin)
+    window.addEventListener('mousemove', (e) => {
+      const normX = e.clientX / window.innerWidth - 0.5;
+      const normY = e.clientY / window.innerHeight - 0.5;
+      targetOriginX = 50 - normX * 26;
+      targetOriginY = 50 - normY * 22;
+    }, { passive: true });
+
+    // 4. 主渲染循环：通过取模运算实现永不尽头的 3D 走廊循环
+    function renderTunnel() {
+      const baseCruiseSpeed = autoCruise ? (currentScene === 'tunnel' ? 16 : 6) : 0;
+      velocityZ = velocityZ * 0.94 + baseCruiseSpeed * 0.06;
+      travelZ += velocityZ;
+
+      currentOriginX += (targetOriginX - currentOriginX) * 0.08;
+      currentOriginY += (targetOriginY - currentOriginY) * 0.08;
+      viewport.style.perspectiveOrigin = `${currentOriginX.toFixed(2)}% ${currentOriginY.toFixed(2)}%`;
+
+      zHud.textContent = Math.round(travelZ);
+      velHud.textContent = (velocityZ >= 0 ? '+' : '') + velocityZ.toFixed(1);
+
+      const cameraLimit = 520; // 镜头位置阈值
+
+      for (let i = 0; i < elements.length; i++) {
+        const item = elements[i];
+
+        // 利用正向取模将 Z 坐标严格循环映射在 [-TOTAL_DEPTH + cameraLimit, cameraLimit] 区间
+        let rawZ = (item.baseZ + travelZ) % TOTAL_DEPTH;
+        if (rawZ > cameraLimit) rawZ -= TOTAL_DEPTH;
+        if (rawZ < cameraLimit - TOTAL_DEPTH) rawZ += TOTAL_DEPTH;
+
+        // 计算远景雾化淡入与近景过镜淡出透明度
+        let opacity = 1;
+        const farStart = cameraLimit - TOTAL_DEPTH;
+        const farFadeSpan = 750;
+        const nearFadeSpan = 260;
+
+        if (rawZ < farStart + farFadeSpan) {
+          opacity = Math.max(0, (rawZ - farStart) / farFadeSpan);
+        } else if (rawZ > cameraLimit - nearFadeSpan) {
+          opacity = Math.max(0, (cameraLimit - rawZ) / nearFadeSpan);
+        }
+
+        const extraSpin = currentScene === 'tunnel' ? travelZ * 0.015 : 0;
+        item.el.style.opacity = opacity.toFixed(3);
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, ${rawZ.toFixed(1)}px) rotateY(${item.rotY}deg) rotateZ(${(item.rotZ + extraSpin).toFixed(1)}deg)`;
+      }
+
+      requestAnimationFrame(renderTunnel);
+    }
+
+    requestAnimationFrame(renderTunnel);
+
+    // 5. 切换 3D 悬浮画廊与赛博跃迁隧道
+    const modeBtns = document.querySelectorAll('.mode-btn[data-scene]');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentScene = btn.getAttribute('data-scene');
+        buildSceneItems();
+      });
+    });
+
+    // 6. 自动巡航开关
+    const cruiseBtn = document.getElementById('cruise-btn');
+    cruiseBtn.addEventListener('click', () => {
+      autoCruise = !autoCruise;
+      cruiseBtn.textContent = autoCruise ? '🚀 自动巡航穿梭：开启' : '🚀 自动巡航穿梭：关闭';
+      cruiseBtn.classList.toggle('active', !autoCruise);
+    });
+  </script>
+</body>
+</html>

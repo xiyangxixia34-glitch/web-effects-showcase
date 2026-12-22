@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>彩带礼花喷射特效 (Confetti) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .action-stage {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .demo-btn {
+      padding: 13px 22px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #1a2030;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .demo-btn:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .demo-btn:active {
+      transform: scale(0.94);
+    }
+
+    .demo-btn.like-btn {
+      background: rgba(244, 114, 182, 0.16);
+      border-color: rgba(244, 114, 182, 0.45);
+      color: #fbcfe8;
+    }
+
+    .demo-btn.copy-btn {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .demo-btn.cannon-btn {
+      background: linear-gradient(135deg, #f59e0b, #ec4899);
+      border: none;
+      color: #ffffff;
+    }
+
+    .custom-emoji-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      width: 100%;
+    }
+
+    .emoji-input {
+      background: #0b0e17;
+      border: 1px solid var(--border);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      width: 240px;
+      text-align: center;
+      outline: none;
+    }
+
+    .emoji-input:focus {
+      border-color: var(--gold);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏礼花渲染画布 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #32 · CONFETTI & SPRITE-CACHED TEXT BURST</span>
+      <h1>彩带礼花喷射特效</h1>
+      <p>已启用离屏贴图缓存加速，输入任意中英文或表情符号均可保持丝滑 60FPS 满帧喷射</p>
+    </header>
+
+    <div class="action-stage">
+      <!-- 预设微交互触发按钮 -->
+      <div class="btn-row">
+        <button class="demo-btn like-btn" id="btn-like">
+          ❤️ 点赞支持 (<span id="like-count">99</span>)
+        </button>
+
+        <button class="demo-btn copy-btn" id="btn-copy">
+          📋 复制代码片段
+        </button>
+
+        <button class="demo-btn cannon-btn" id="btn-cannon">
+          🎉 双侧礼花加农炮盛典
+        </button>
+
+        <button class="demo-btn" id="btn-stars">
+          ✨ 金色星辰喷泉
+        </button>
+      </div>
+
+      <!-- 自定义彩色字体与表情喷射测试栏 -->
+      <div class="custom-emoji-bar">
+        <input type="text" id="emoji-input" class="emoji-input" value="太棒了 🎉 666 ✨" maxlength="20" placeholder="输入任意文字或 Emoji..." />
+        <button class="demo-btn" id="btn-emoji-burst">喷射彩色字符与表情</button>
+      </div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>离屏贴图缓存（Sprite Cache）</h3>
+        <p>每个“字符+霓虹色”组合仅在首次出现时渲染到 64×64 离屏 Canvas 贴图并缓存，动画循环中直接调用 drawImage()，彻底消除卡顿。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>3D 翻滚纸屑透视模拟</h3>
+        <p>利用正弦函数实时缩放纸屑的垂直高度（scaleY = cos(tilt)）并同步切换正反面明暗度，纯 2D 画布即可还原纸片翻滚立体感。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>指尖精准发源地映射</h3>
+        <p>点击点赞或复制按钮时，自动读取按钮中心包围盒坐标作为喷射源点，使礼花仿佛直接从按钮内部炸裂涌出。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let particles = [];
+
+    const COLORS = ['#38bdf8', '#f472b6', '#facc15', '#a855f7', '#34d399', '#fb7185', '#fb923c', '#22d3ee'];
+
+    // 离屏字符贴图缓存池（彻底解决实时阴影模糊与文字描边卡顿）
+    const spriteCache = new Map();
+    const SPRITE_SIZE = 72;
+
+    function getCharSprite(char, color) {
+      const key = `${char}_${color}`;
+      if (spriteCache.has(key)) return spriteCache.get(key);
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = SPRITE_SIZE * dpr;
+      offCanvas.height = SPRITE_SIZE * dpr;
+      const oCtx = offCanvas.getContext('2d');
+      oCtx.scale(dpr, dpr);
+
+      const mid = SPRITE_SIZE / 2;
+      oCtx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif';
+      oCtx.textAlign = 'center';
+      oCtx.textBaseline = 'middle';
+
+      // 仅在生成贴图时执行一次发光与描边，后续 60FPS 循环零开销
+      oCtx.shadowColor = color;
+      oCtx.shadowBlur = 10;
+      oCtx.lineWidth = 3.5;
+      oCtx.strokeStyle = 'rgba(7, 9, 15, 0.9)';
+      oCtx.strokeText(char, mid, mid);
+
+      oCtx.shadowBlur = 0;
+      oCtx.fillStyle = color;
+      oCtx.fillText(char, mid, mid);
+
+      spriteCache.set(key, offCanvas);
+      return offCanvas;
+    }
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      spriteCache.clear();
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // 核心礼花喷射生成器
+    function launchConfetti(options = {}) {
+      const {
+        x = width * 0.5,
+        y = height * 0.5,
+        count = 65,
+        angle = -Math.PI / 2,
+        spread = Math.PI * 0.65,
+        speed = 15,
+        emojis = null,
+        colors = COLORS
+      } = options;
+
+      for (let i = 0; i < count; i++) {
+        const theta = angle + (Math.random() - 0.5) * spread;
+        const velocity = speed * (0.45 + Math.random() * 0.75);
+        const col = colors[Math.floor(Math.random() * colors.length)];
+        const ch = emojis ? emojis[Math.floor(Math.random() * emojis.length)] : null;
+
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(theta) * velocity,
+          vy: Math.sin(theta) * velocity,
+          gravity: 0.36 + Math.random() * 0.14,
+          drag: 0.94 + Math.random() * 0.025,
+          w: 8 + Math.random() * 6,
+          h: 5 + Math.random() * 5,
+          color: col,
+          sprite: ch ? getCharSprite(ch, col) : null,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.16,
+          tiltPhase: Math.random() * Math.PI * 2,
+          tiltSpeed: 0.08 + Math.random() * 0.12,
+          wobblePhase: Math.random() * Math.PI * 2,
+          life: 1,
+          decay: 0.008 + Math.random() * 0.006,
+          isStar: options.isStar || false
+        });
+      }
+    }
+
+    // 绘制五角星辅助函数
+    function drawStar(cx, cy, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const outerAngle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+        const innerAngle = outerAngle + Math.PI / 5;
+        ctx.lineTo(cx + Math.cos(outerAngle) * r, cy + Math.sin(outerAngle) * r);
+        ctx.lineTo(cx + Math.cos(innerAngle) * (r * 0.45), cy + Math.sin(innerAngle) * (r * 0.45));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 主渲染循环（零模糊计算，全硬件贴图加速）
+    function renderConfetti() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.wobblePhase += 0.08;
+        p.x += p.vx + Math.sin(p.wobblePhase) * 0.85;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        p.tiltPhase += p.tiltSpeed;
+        p.life -= p.decay;
+
+        if (p.life <= 0 || p.y > height + 40) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.life * 1.5);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+
+        if (p.sprite) {
+          const half = SPRITE_SIZE / 2;
+          ctx.drawImage(p.sprite, -half, -half, SPRITE_SIZE, SPRITE_SIZE);
+        } else if (p.isStar) {
+          ctx.fillStyle = p.color;
+          drawStar(0, 0, p.w * 0.8);
+        } else {
+          const flipY = Math.cos(p.tiltPhase);
+          ctx.scale(1, Math.max(0.18, Math.abs(flipY)));
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(renderConfetti);
+    }
+
+    renderConfetti();
+
+    // 1. 点赞按钮触发爱心 + 粉色礼花
+    const likeBtn = document.getElementById('btn-like');
+    const likeCountEl = document.getElementById('like-count');
+    let likes = 99;
+
+    likeBtn.addEventListener('click', () => {
+      likes++;
+      likeCountEl.textContent = likes;
+      const rect = likeBtn.getBoundingClientRect();
+      launchConfetti({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        count: 35,
+        speed: 13,
+        emojis: ['❤️', '💖', '✨', '👍']
+      });
+    });
+
+    // 2. 复制代码按钮触发彩带庆祝
+    const copyBtn = document.getElementById('btn-copy');
+    copyBtn.addEventListener('click', () => {
+      const original = copyBtn.innerHTML;
+      copyBtn.innerHTML = '✅ 已成功复制代码！';
+      const rect = copyBtn.getBoundingClientRect();
+      launchConfetti({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        count: 55,
+        speed: 14
+      });
+      setTimeout(() => { copyBtn.innerHTML = original; }, 1400);
+    });
+
+    // 3. 左右双侧礼花加农炮盛典
+    document.getElementById('btn-cannon').addEventListener('click', () => {
+      launchConfetti({
+        x: 40,
+        y: height * 0.75,
+        count: 85,
+        angle: -Math.PI / 3.2,
+        spread: 0.55,
+        speed: 23
+      });
+      launchConfetti({
+        x: width - 40,
+        y: height * 0.75,
+        count: 85,
+        angle: -Math.PI + Math.PI / 3.2,
+        spread: 0.55,
+        speed: 23
+      });
+    });
+
+    // 4. 金色星辰喷泉
+    document.getElementById('btn-stars').addEventListener('click', (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      launchConfetti({
+        x: rect.left + rect.width / 2,
+        y: rect.top,
+        count: 60,
+        speed: 16,
+        isStar: true,
+        colors: ['#facc15', '#fde047', '#f59e0b', '#ffffff']
+      });
+    });
+
+    // 5. 喷射用户自定义输入的彩色字体与表情
+    const emojiInput = document.getElementById('emoji-input');
+    document.getElementById('btn-emoji-burst').addEventListener('click', () => {
+      const raw = emojiInput.value.trim();
+      const tokens = Array.from(raw).filter((ch) => ch.trim() !== '');
+      const list = tokens.length > 0 ? tokens : ['🎉', '✨'];
+
+      launchConfetti({
+        x: width * 0.5,
+        y: height * 0.55,
+        count: 55,
+        spread: Math.PI * 1.2,
+        speed: 16,
+        emojis: list
+      });
+    });
+  </script>
+</body>
+</html>

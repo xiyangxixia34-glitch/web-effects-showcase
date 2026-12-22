@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 倾斜视差卡片特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 控制栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #090b10;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    /* ================= 3D 卡片展示网格 ================= */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 28px;
+      margin-bottom: 32px;
+    }
+
+    /* 外层透视舞台（提供 1000px 景深，防止旋转时裁剪） */
+    .tilt-stage {
+      perspective: 1000px;
+      user-select: none;
+    }
+
+    /* 3D 倾斜卡片本体 */
+    .tilt-card {
+      position: relative;
+      height: 360px;
+      border-radius: 22px;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-style: preserve-3d; /* 开启内部元素 Z 轴立体分层 */
+      will-change: transform;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    /* 三张卡片各自的深邃渐变背景 */
+    .card-cyber {
+      background: radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.28), transparent 55%),
+                  linear-gradient(145deg, #111827 0%, #090d16 100%);
+    }
+
+    .card-aurora {
+      background: radial-gradient(circle at 85% 15%, rgba(244, 114, 182, 0.28), transparent 55%),
+                  linear-gradient(145deg, #1e132b 0%, #0d0a14 100%);
+    }
+
+    .card-gold {
+      background: radial-gradient(circle at 85% 15%, rgba(250, 204, 21, 0.25), transparent 55%),
+                  linear-gradient(145deg, #1f1a12 0%, #0d0b08 100%);
+    }
+
+    /* 动态镜面反光高光层（跟随鼠标坐标移动） */
+    .tilt-glare {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(
+        circle 240px at var(--gx, 50%) var(--gy, 50%),
+        rgba(255, 255, 255, 0.24),
+        transparent 75%
+      );
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      mix-blend-mode: overlay;
+      z-index: 10;
+    }
+
+    .tilt-card:hover .tilt-glare {
+      opacity: 1;
+    }
+
+    /* 彩虹全息镭射膜（切换全息模式时激活） */
+    body.holo-mode .tilt-glare {
+      background:
+        radial-gradient(circle 260px at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.35), transparent 70%),
+        linear-gradient(125deg, rgba(56, 189, 248, 0.22), rgba(244, 114, 182, 0.22), rgba(250, 204, 21, 0.22));
+      mix-blend-mode: color-dodge;
+    }
+
+    /* ================= 卡片内部 3D 浮空视差层级 ================= */
+    .layer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transform: translateZ(35px); /* 浮出卡片表面 35px */
+    }
+
+    .chip-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-num {
+      font-family: monospace;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 1.5px;
+    }
+
+    .layer-mid {
+      transform: translateZ(55px); /* 核心标题浮出 55px，立体视差最强烈 */
+    }
+
+    .layer-mid h3 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      text-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    .layer-mid p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+
+    .layer-bot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      transform: translateZ(25px); /* 底部标签浮出 25px */
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    /* 底部静态原理说明 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #13 · 3D TILT PARALLAX CARD</span>
+      <h1>3D 倾斜视差卡片特效</h1>
+      <p>在任意卡片表面移动鼠标，观察卡片随指针产生 3D 透视偏转、内部元素悬浮景深与镜面高光</p>
+    </header>
+
+    <!-- 倾角幅度与全息反光切换 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-tilt="16">标准倾角 (16°)</button>
+      <button class="mode-btn" data-tilt="26">大幅立体 (26°)</button>
+      <button class="mode-btn" id="toggle-holo">开启/关闭全息镭射反光</button>
+    </div>
+
+    <!-- 3 张 3D 倾斜视差卡片 -->
+    <div class="cards-grid">
+      <!-- 卡片 1 -->
+      <div class="tilt-stage">
+        <div class="tilt-card card-cyber">
+          <div class="tilt-glare"></div>
+          <div class="layer-top">
+            <div class="chip-icon">🧊</div>
+            <span class="card-num">DEPTH // 01</span>
+          </div>
+          <div class="layer-mid">
+            <h3>多层 Z 轴浮空视差</h3>
+            <p>开启 transform-style: preserve-3d 后，图标、标题与底部标签分别赋予 25px~55px 的景深高度，转动时产生真实立体错位。</p>
+          </div>
+          <div class="layer-bot">
+            <span>TRANSLATE-Z: 55PX</span>
+            <span>PERSPECTIVE: 1000PX</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡片 2 -->
+      <div class="tilt-stage">
+        <div class="tilt-card card-aurora">
+          <div class="tilt-glare"></div>
+          <div class="layer-top">
+            <div class="chip-icon">✨</div>
+            <span class="card-num">GLARE // 02</span>
+          </div>
+          <div class="layer-mid">
+            <h3>实时镜面反光高光</h3>
+            <p>将指针相对卡片的百分比坐标实时写入 --gx 与 --gy 变量，在顶层叠加径向高光层，模拟真实玻璃与金属卡片的反光。</p>
+          </div>
+          <div class="layer-bot">
+            <span>MIX-BLEND: OVERLAY</span>
+            <span>DYNAMIC SPECULAR</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡片 3 -->
+      <div class="tilt-stage">
+        <div class="tilt-card card-gold">
+          <div class="tilt-glare"></div>
+          <div class="layer-top">
+            <div class="chip-icon">🎴</div>
+            <span class="card-num">SPRING // 03</span>
+          </div>
+          <div class="layer-mid">
+            <h3>丝滑缓冲复位机制</h3>
+            <p>鼠标在卡片内滑动时保持极短过渡响应确保跟手，离开卡片瞬间切换为弹性缓动曲线平稳归零复位。</p>
+          </div>
+          <div class="layer-bot">
+            <span>ROTATE-X / ROTATE-Y</span>
+            <span>60FPS COMPOSITED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部原理摘要 -->
+    <div class="info-bar">
+      <span><strong>核心映射公式：</strong> 水平偏移 → rotateY，垂直偏移 → -rotateX</span>
+      <span><strong>适用场景：</strong> 作品集展示卡、会员 VIP 卡片、游戏抽卡稀有卡面</span>
+    </div>
+  </div>
+
+  <script>
+    const stages = document.querySelectorAll('.tilt-stage');
+    let maxTilt = 16; // 默认最大旋转角度（度）
+
+    stages.forEach((stage) => {
+      const card = stage.querySelector('.tilt-card');
+
+      stage.addEventListener('mouseenter', () => {
+        // 进入瞬间启用短过渡，防止指针刚切入卡片边缘时角度突兀跳跃
+        card.style.transition = 'transform 0.12s cubic-bezier(0.22, 1, 0.36, 1)';
+      });
+
+      stage.addEventListener('mousemove', (e) => {
+        const rect = stage.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        // 归一化坐标：-0.5（左上）到 +0.5（右下）
+        const normX = x / rect.width - 0.5;
+        const normY = y / rect.height - 0.5;
+
+        // 鼠标向右偏 -> 绕 Y 轴正向旋转；鼠标向下偏 -> 绕 X 轴负向旋转
+        const rotateY = (normX * 2 * maxTilt).toFixed(2);
+        const rotateX = (-normY * 2 * maxTilt).toFixed(2);
+
+        card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.03, 1.03, 1.03)`;
+
+        // 更新镜面反光高光的百分比坐标
+        const glareX = ((x / rect.width) * 100).toFixed(1);
+        const glareY = ((y / rect.height) * 100).toFixed(1);
+        card.style.setProperty('--gx', `${glareX}%`);
+        card.style.setProperty('--gy', `${glareY}%`);
+      }, { passive: true });
+
+      stage.addEventListener('mouseleave', () => {
+        // 离开时切换为平滑弹性复位曲线
+        card.style.transition = 'transform 0.55s cubic-bezier(0.22, 1.4, 0.36, 1)';
+        card.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+      });
+    });
+
+    // 切换最大倾角幅度
+    const tiltBtns = document.querySelectorAll('.mode-btn[data-tilt]');
+    tiltBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tiltBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        maxTilt = parseFloat(btn.getAttribute('data-tilt'));
+      });
+    });
+
+    // 切换全息镭射反光模式
+    const holoBtn = document.getElementById('toggle-holo');
+    holoBtn.addEventListener('click', () => {
+      document.body.classList.toggle('holo-mode');
+      holoBtn.classList.toggle('active');
+    });
+  </script>
+</body>
+</html>

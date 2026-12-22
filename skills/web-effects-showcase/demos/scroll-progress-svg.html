@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>滚动进度与 SVG 路径描边特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --purple: #a855f7;
+      --pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ================= 1. 顶部固定进度条 ================= */
+    .top-progress-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 200;
+    }
+
+    .top-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--purple), var(--pink));
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+      will-change: width;
+    }
+
+    /* ================= 2. 右下角随滚动旋转的环形文字徽章 ================= */
+    .scroll-badge-btn {
+      position: fixed;
+      right: 32px;
+      bottom: 32px;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      background: rgba(18, 22, 34, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 150;
+      user-select: none;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .scroll-badge-btn:hover {
+      transform: scale(1.07);
+      border-color: var(--accent);
+    }
+
+    .badge-rotating-text {
+      position: absolute;
+      inset: 4px;
+      width: calc(100% - 8px);
+      height: calc(100% - 8px);
+      will-change: transform;
+    }
+
+    .badge-rotating-text text {
+      fill: #cbd5e1;
+      font-family: monospace;
+      font-size: 9.2px;
+      font-weight: 700;
+      letter-spacing: 2.3px;
+    }
+
+    .badge-ring-svg {
+      width: 54px;
+      height: 54px;
+      transform: rotate(-90deg);
+    }
+
+    .badge-ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 3;
+    }
+
+    .badge-ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+
+    .badge-center-pct {
+      position: absolute;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    /* ================= 首屏标题区 ================= */
+    .hero {
+      min-height: 56vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 72px 20px 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4.6vw, 3.2rem);
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 0.96rem;
+      max-width: 580px;
+      line-height: 1.6;
+    }
+
+    /* ================= 3. 贯穿长卷的 SVG 路径描边舞台 ================= */
+    .path-journey {
+      position: relative;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 24px 180px;
+    }
+
+    .svg-road-container {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 720px;
+      height: calc(100% - 140px);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .svg-road-container svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .road-track-dim {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-dasharray: 10 10;
+    }
+
+    .road-track-lit {
+      fill: none;
+      stroke: url(#roadGradient);
+      stroke-width: 6;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.65));
+    }
+
+    .milestones {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 210px;
+      padding-top: 40px;
+    }
+
+    .milestone-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .milestone-row:nth-child(odd) {
+      justify-content: flex-start;
+    }
+
+    .milestone-row:nth-child(even) {
+      justify-content: flex-end;
+    }
+
+    .m-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(18, 22, 34, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      opacity: 0.35;
+      transform: translateY(20px) scale(0.97);
+      transition: opacity 0.45s ease,
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.4s ease,
+                  box-shadow 0.4s ease;
+      user-select: none;
+    }
+
+    .m-card.is-reached {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.55), 0 0 24px rgba(56, 189, 248, 0.14);
+    }
+
+    .m-step {
+      display: inline-block;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .m-card h3 {
+      font-size: 1.28rem;
+      margin-bottom: 8px;
+    }
+
+    .m-card p {
+      color: var(--muted);
+      font-size: 0.89rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 680px) {
+      .milestone-row:nth-child(odd),
+      .milestone-row:nth-child(even) {
+        justify-content: center;
+      }
+      .scroll-badge-btn {
+        right: 18px;
+        bottom: 18px;
+        width: 88px;
+        height: 88px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 顶部全局滚动进度条 -->
+  <div class="top-progress-wrap">
+    <div class="top-progress-bar" id="top-progress-bar"></div>
+  </div>
+
+  <!-- 2. 右下角随滚动旋转的环形文字徽章（点击可一键回到顶部） -->
+  <button class="scroll-badge-btn" id="scroll-badge-btn" title="点击返回顶部">
+    <!-- 旋转外圈文字 -->
+    <svg class="badge-rotating-text" id="rotating-text-svg" viewBox="0 0 100 100">
+      <defs>
+        <path id="circleTextPath" d="M 50, 50 m -38, 0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0" />
+      </defs>
+      <text>
+        <textPath href="#circleTextPath" startOffset="0%">
+          SCROLL PROGRESS • BACK TO TOP •
+        </textPath>
+      </text>
+    </svg>
+
+    <!-- 内圈进度圆环 -->
+    <svg class="badge-ring-svg" viewBox="0 0 60 60">
+      <circle class="badge-ring-bg" cx="30" cy="30" r="24" />
+      <circle class="badge-ring-fill" id="badge-ring-fill" cx="30" cy="30" r="24" />
+    </svg>
+
+    <!-- 中心百分比读数 -->
+    <span class="badge-center-pct" id="badge-pct">0%</span>
+  </button>
+
+  <!-- 首屏标题区 -->
+  <section class="hero">
+    <span class="badge">EFFECT #22 · SCROLL PROGRESS & SVG PATH</span>
+    <h1>滚动进度与路径描边特效</h1>
+    <p>向下滑动鼠标滚轮，观察顶部渐变进度条、右下角旋转徽章以及贯穿页面的 S 形矢量光轨逐段点亮</p>
+  </section>
+
+  <!-- 3. 贯穿长卷的 SVG 路径描边与沿途里程碑 -->
+  <main class="path-journey" id="path-journey">
+    <!-- 背景蜿蜒 S 形矢量路径 -->
+    <div class="svg-road-container">
+      <svg viewBox="0 0 600 1300" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="roadGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="50%" stop-color="#a855f7" />
+            <stop offset="100%" stop-color="#f472b6" />
+          </linearGradient>
+        </defs>
+
+        <!-- 底层暗色虚线轨道 -->
+        <path class="road-track-dim"
+              d="M 160,20 C 160,220 460,200 460,420 C 460,640 140,620 140,860 C 140,1080 450,1060 450,1280" />
+
+        <!-- 顶层随滚动逐步描边填满的霓虹实线轨道 -->
+        <path class="road-track-lit" id="lit-path"
+              d="M 160,20 C 160,220 460,200 460,420 C 460,640 140,620 140,860 C 140,1080 450,1060 450,1280" />
+      </svg>
+    </div>
+
+    <!-- 沿途交错排列的 4 个里程碑节点 -->
+    <div class="milestones">
+      <div class="milestone-row">
+        <article class="m-card is-reached" data-threshold="0.02">
+          <span class="m-step">MILESTONE 01 · 顶部全局进度条</span>
+          <h3>线性进度百分比映射</h3>
+          <p>实时计算 window.scrollY 与可滚动总高度（scrollHeight - innerHeight）的比值，驱动顶部 4px 霓虹流光条同步延伸。</p>
+        </article>
+      </div>
+
+      <div class="milestone-row">
+        <article class="m-card" data-threshold="0.30">
+          <span class="m-step">MILESTONE 02 · 旋转文字徽章</span>
+          <h3>滚动角度同步自转</h3>
+          <p>将滚动像素值乘以旋转系数（scrollY × 0.25deg），使右下角环形文字随下滑顺时针旋转、上滑逆时针倒转，点击可一键回顶。</p>
+        </article>
+      </div>
+
+      <div class="milestone-row">
+        <article class="m-card" data-threshold="0.60">
+          <span class="m-step">MILESTONE 03 · SVG 矢量描边</span>
+          <h3>stroke-dashoffset 路径绘制</h3>
+          <p>通过 path.getTotalLength() 获取曲线精确总长度，并将 strokeDashoffset 从总长度逐步递减至 0，实现画笔沿轨迹前进效果。</p>
+        </article>
+      </div>
+
+      <div class="milestone-row">
+        <article class="m-card" data-threshold="0.85">
+          <span class="m-step">MILESTONE 04 · 里程碑联动点亮</span>
+          <h3>路径进度触发节点激活</h3>
+          <p>当蜿蜒光轨延伸到各个里程碑对应的百分比阈值时，沿途卡片自动点亮边框辉光并平滑浮起，形成完整的叙事闭环。</p>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const topProgressBar = document.getElementById('top-progress-bar');
+    const rotatingTextSvg = document.getElementById('rotating-text-svg');
+    const badgeRingFill = document.getElementById('badge-ring-fill');
+    const badgePct = document.getElementById('badge-pct');
+    const scrollBadgeBtn = document.getElementById('scroll-badge-btn');
+
+    const pathJourney = document.getElementById('path-journey');
+    const litPath = document.getElementById('lit-path');
+    const milestoneCards = document.querySelectorAll('.m-card[data-threshold]');
+
+    // 1. 初始化右下角徽章内圈圆周长
+    const ringRadius = 24;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    badgeRingFill.style.strokeDasharray = `${ringCircumference}`;
+    badgeRingFill.style.strokeDashoffset = `${ringCircumference}`;
+
+    // 2. 初始化 S 形蜿蜒 SVG 路径总长度
+    const pathLength = litPath.getTotalLength();
+    litPath.style.strokeDasharray = `${pathLength}`;
+    litPath.style.strokeDashoffset = `${pathLength}`;
+
+    // 3. 点击右下角徽章平滑返回顶部
+    scrollBadgeBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // 4. 监听滚动同步更新所有进度组件
+    let ticking = false;
+
+    function updateScrollEffects() {
+      const scrollY = window.scrollY;
+      const docScrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const globalProgress = docScrollable > 0 ? Math.max(0, Math.min(1, scrollY / docScrollable)) : 0;
+
+      // A. 更新顶部流光进度条
+      const pct = Math.round(globalProgress * 100);
+      topProgressBar.style.width = `${pct}%`;
+
+      // B. 更新右下角旋转文字角度与内圈圆环进度
+      const rotateDeg = scrollY * 0.25;
+      rotatingTextSvg.style.transform = `rotate(${rotateDeg}deg)`;
+      badgeRingFill.style.strokeDashoffset = `${ringCircumference * (1 - globalProgress)}`;
+      badgePct.textContent = `${pct}%`;
+
+      // C. 计算 S 形路径区域的局部滚动进度：将触底位置与路径终点 100% 精准对齐
+      const journeyTop = pathJourney.offsetTop;
+      const startScroll = Math.max(0, journeyTop - window.innerHeight * 0.65);
+      const endScroll = docScrollable;
+      const effectiveSpan = Math.max(1, endScroll - startScroll);
+
+      let pathProgress = Math.max(0, Math.min(1, (scrollY - startScroll) / effectiveSpan));
+      // 滚到底部时强制锁定 100% 完成描边
+      if (globalProgress >= 0.995) {
+        pathProgress = 1;
+      }
+
+      litPath.style.strokeDashoffset = `${pathLength * (1 - pathProgress)}`;
+
+      // D. 根据路径描边进度点亮沿途里程碑卡片
+      milestoneCards.forEach((card) => {
+        const threshold = parseFloat(card.getAttribute('data-threshold'));
+        card.classList.toggle('is-reached', pathProgress >= threshold);
+      });
+
+      ticking = false;
+    }
+
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        requestAnimationFrame(updateScrollEffects);
+        ticking = true;
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', updateScrollEffects);
+
+    // 初始定位执行一次
+    updateScrollEffects();
+  </script>
+</body>
+</html>

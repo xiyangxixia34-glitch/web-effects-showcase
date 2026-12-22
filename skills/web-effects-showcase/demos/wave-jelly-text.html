@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>波浪与果冻文字特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --card: #141822;
+      --border: #252c3d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+      --yellow: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.14);
+      color: var(--pink);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(244, 114, 182, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 控制栏与自定义输入 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .custom-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      width: 220px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .custom-input:focus {
+      border-color: var(--pink);
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--pink);
+    }
+
+    .mode-btn.active {
+      background: var(--pink);
+      color: #0b0d13;
+      border-color: var(--pink);
+      font-weight: 800;
+    }
+
+    /* ================= 核心文字互动舞台 ================= */
+    .text-stage {
+      position: relative;
+      width: 100%;
+      height: 280px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(244, 114, 182, 0.08), transparent 70%),
+        #07090e;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .interactive-line {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      font-size: clamp(2.4rem, 6.2vw, 4.6rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1.2;
+      padding: 20px 10px;
+    }
+
+    /* 拆分后的单个字符单元（必须为 inline-block 才能独立施加 transform 形变） */
+    .char {
+      display: inline-block;
+      transform-origin: center bottom;
+      will-change: transform, color;
+      transition: color 0.2s ease;
+      cursor: default;
+    }
+
+    .char.space {
+      width: 0.35em;
+    }
+
+    /* 模式 2：Q弹果冻挤压关键帧动画（非对称缩放模拟体积守恒） */
+    @keyframes rubber-jelly {
+      0%   { transform: scale3d(1, 1, 1); }
+      25%  { transform: scale3d(1.32, 0.68, 1) translateY(4px); }
+      45%  { transform: scale3d(0.76, 1.28, 1) translateY(-16px); }
+      65%  { transform: scale3d(1.16, 0.86, 1) translateY(2px); }
+      80%  { transform: scale3d(0.94, 1.08, 1) translateY(-5px); }
+      92%  { transform: scale3d(1.03, 0.98, 1); }
+      100% { transform: scale3d(1, 1, 1); }
+    }
+
+    .char.is-jelly {
+      animation: rubber-jelly 0.72s cubic-bezier(0.28, 0.84, 0.42, 1);
+      color: var(--pink);
+    }
+
+    /* 模式 3：自动律动波浪关键帧 */
+    @keyframes auto-wave {
+      0%, 100% { transform: translateY(0px) rotate(0deg); color: var(--text); }
+      50%      { transform: translateY(-22px) rotate(-4deg); color: var(--accent); }
+    }
+
+    .mode-auto .char {
+      animation: auto-wave 1.8s ease-in-out infinite;
+      animation-delay: calc(var(--i) * 0.08s);
+    }
+
+    .stage-hint {
+      margin-top: 16px;
+      font-family: monospace;
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+    }
+
+    /* 底部静态原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 160px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.06rem;
+      margin-bottom: 8px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.87rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--pink);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #11 · WAVE & JELLY TYPOGRAPHY</span>
+      <h1>波浪与果冻文字动效</h1>
+      <p>将鼠标在中间的大字上左右横扫，体验连续水波起伏与Q弹果冻挤压反馈</p>
+    </header>
+
+    <!-- 自定义文字与三种动效切换栏 -->
+    <div class="controls">
+      <input type="text" id="text-input" class="custom-input" placeholder="输入自定义短语测试..." maxlength="20" />
+      <button class="mode-btn active" data-mode="wave">1. 鼠标跟随波浪涟漪</button>
+      <button class="mode-btn" data-mode="jelly">2. 橡皮糖果冻弹跳</button>
+      <button class="mode-btn" data-mode="auto">3. 自动正弦律动波浪</button>
+    </div>
+
+    <!-- 核心文字互动舞台 -->
+    <div class="text-stage" id="text-stage">
+      <div class="interactive-line" id="interactive-line"></div>
+      <div class="stage-hint" id="stage-hint">[ 在文字上方左右移动鼠标，拨动字母波浪 ]</div>
+    </div>
+
+    <!-- 纯静态原理说明框 -->
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>高斯钟形曲线波浪映射</h3>
+          <p>实时计算光标与每个字符中心的水平距离，套用高斯衰减函数映射为抬升高度与缩放比例，形成平滑水波弧度。</p>
+        </div>
+        <span class="card-tag">GAUSSIAN BELL CURVE WAVE</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>体积守恒果冻形变（Squash & Stretch）</h3>
+          <p>遵循迪士尼动画十二原则：字母横向拉宽时纵向同步压扁，回弹拉高时纵向收窄，营造真实的Q弹橡皮糖质感。</p>
+        </div>
+        <span class="card-tag">SQUASH & STRETCH PHYSICS</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>单字独立状态与索引延迟</h3>
+          <p>将整句自动拆分为独立的 inline-block 字符节点并注入索引变量 --i，既支持全局阶段波浪也支持单字独立触发。</p>
+        </div>
+        <span class="card-tag">CHAR SPLITTER · INDEX VAR</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('text-stage');
+    const lineEl = document.getElementById('interactive-line');
+    const hintEl = document.getElementById('stage-hint');
+    const textInput = document.getElementById('text-input');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+
+    let currentMode = 'wave';
+    let charSpans = [];
+    const DEFAULT_TEXT = 'JELLY WAVE MOTION ✨';
+
+    // 1. 将字符串安全拆分为单个字符的 span 节点
+    function buildChars(str) {
+      lineEl.innerHTML = '';
+      charSpans = [];
+
+      // 使用 Array.from 正确处理 Emoji 与中文字符
+      const chars = Array.from(str);
+      chars.forEach((ch, idx) => {
+        const span = document.createElement('span');
+        span.className = ch === ' ' ? 'char space' : 'char';
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        span.style.setProperty('--i', idx);
+
+        // 果冻模式：鼠标滑过单个字符瞬间触发弹跳
+        span.addEventListener('mouseenter', () => {
+          if (currentMode !== 'jelly' || ch === ' ') return;
+          span.classList.remove('is-jelly');
+          void span.offsetWidth; // 强制触发重绘以重新播放动画
+          span.classList.add('is-jelly');
+        });
+
+        span.addEventListener('animationend', () => {
+          span.classList.remove('is-jelly');
+        });
+
+        lineEl.appendChild(span);
+        charSpans.push(span);
+      });
+    }
+
+    buildChars(DEFAULT_TEXT);
+
+    // 2. 实时输入同步
+    textInput.addEventListener('input', () => {
+      const val = textInput.value || DEFAULT_TEXT;
+      buildChars(val);
+    });
+
+    // 3. 模式 1（鼠标跟随波浪涟漪）计算逻辑
+    stage.addEventListener('mousemove', (e) => {
+      if (currentMode !== 'wave') return;
+
+      const mouseX = e.clientX;
+      const mouseY = e.clientY;
+      const influenceRadius = 150; // 波浪影响半径
+
+      charSpans.forEach((span) => {
+        if (span.classList.contains('space')) return;
+        const rect = span.getBoundingClientRect();
+        const charCenterX = rect.left + rect.width / 2;
+        const charCenterY = rect.top + rect.height / 2;
+
+        const dx = mouseX - charCenterX;
+        const dy = mouseY - charCenterY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < influenceRadius) {
+          // 余弦平滑钟形曲线 (0 到 1)
+          const factor = Math.cos((dist / influenceRadius) * (Math.PI / 2));
+          const liftY = -32 * factor;
+          const scale = 1 + 0.28 * factor;
+          const tilt = (dx / influenceRadius) * -12 * factor;
+
+          span.style.transform = `translate3d(0, ${liftY}px, 0) scale(${scale}) rotate(${tilt}deg)`;
+          span.style.color = factor > 0.55 ? '#f472b6' : '#38bdf8';
+        } else {
+          span.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+          span.style.color = '';
+        }
+      });
+    }, { passive: true });
+
+    // 鼠标离开舞台时平滑复位所有字符
+    stage.addEventListener('mouseleave', () => {
+      if (currentMode !== 'wave') return;
+      charSpans.forEach((span) => {
+        span.style.transition = 'transform 0.35s cubic-bezier(0.22, 1.5, 0.36, 1), color 0.25s ease';
+        span.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+        span.style.color = '';
+        setTimeout(() => {
+          span.style.transition = 'color 0.2s ease';
+        }, 350);
+      });
+    });
+
+    // 4. 切换 3 种互动模式
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        currentMode = btn.getAttribute('data-mode');
+        lineEl.classList.remove('mode-auto');
+
+        // 重置所有字符状态
+        charSpans.forEach((span) => {
+          span.style.transform = '';
+          span.style.color = '';
+          span.classList.remove('is-jelly');
+        });
+
+        if (currentMode === 'wave') {
+          hintEl.textContent = '[ 在文字上方左右移动鼠标，拨动字母波浪 ]';
+        } else if (currentMode === 'jelly') {
+          hintEl.textContent = '[ 用鼠标快速划过每一个字母，触发Q弹果冻形变 ]';
+        } else if (currentMode === 'auto') {
+          lineEl.classList.add('mode-auto');
+          hintEl.textContent = '[ 自动正弦波浪巡航中 · 无需操作即可持续律动 ]';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

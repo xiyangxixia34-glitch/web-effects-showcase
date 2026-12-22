@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>元素入场交错特效 (Stagger Reveal) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 控制栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #080a0f;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    .replay-btn {
+      background: var(--pink);
+      color: #080a0f;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .replay-btn:hover {
+      transform: translateY(-2px);
+      opacity: 0.92;
+    }
+
+    /* ================= 8 宫格交错入场舞台 ================= */
+    .stagger-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-bottom: 26px;
+      perspective: 1000px;
+    }
+
+    @media (max-width: 860px) {
+      .stagger-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .stagger-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .s-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 20px;
+      min-height: 195px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      will-change: transform, opacity;
+      user-select: none;
+      transform-style: preserve-3d;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .card-idx {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .s-card h3 {
+      font-size: 1.05rem;
+      margin: 14px 0 6px;
+    }
+
+    .s-card p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #25 · STAGGER REVEAL (WAAPI ENGINE)</span>
+      <h1>元素入场交错特效</h1>
+      <p>点击上方任意一种动效模式或“重播入场”，观察 8 张卡片鲜明的四种级联入场差异</p>
+    </header>
+
+    <!-- 动效类型与重播控制栏 -->
+    <div class="controls">
+      <button class="mode-btn active" data-anim="fadeUp">1. 大幅上浮淡入</button>
+      <button class="mode-btn" data-anim="pop">2. Q弹橡皮糖弹出</button>
+      <button class="mode-btn" data-anim="flip">3. 3D 翻牌转一圈</button>
+      <button class="mode-btn" data-anim="diagonal">4. 对角线波浪斜入</button>
+      <button class="replay-btn" id="replay-btn">↻ 重播入场动画</button>
+    </div>
+
+    <!-- 8 宫格交错入场舞台 -->
+    <div class="stagger-grid" id="stagger-grid">
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">01</div>
+          <span class="card-idx">STEP 01</span>
+        </div>
+        <div>
+          <h3>首张基准入场</h3>
+          <p>索引 0 的首个元素立即启动过渡，确立整个页面的视觉入场节奏。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">02</div>
+          <span class="card-idx">STEP 02</span>
+        </div>
+        <div>
+          <h3>110ms 阶梯间隔</h3>
+          <p>每张卡片严格间隔 110ms 依次触发，先后次序清晰可辨。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">03</div>
+          <span class="card-idx">STEP 03</span>
+        </div>
+        <div>
+          <h3>原生 WAAPI 引擎</h3>
+          <p>使用 element.animate() 独立控制动画实例，每次点击 100% 强制归零重播。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">04</div>
+          <span class="card-idx">STEP 04</span>
+        </div>
+        <div>
+          <h3>GPU 合成层加速</h3>
+          <p>仅动画化 transform 与 opacity 两个属性，全程满帧零重排。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">05</div>
+          <span class="card-idx">STEP 05</span>
+        </div>
+        <div>
+          <h3>过冲弹性缩放</h3>
+          <p>在 Q 弹模式中从 0.2 倍骤然放大到 1.12 倍再回落至 1.0，果冻感十足。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">06</div>
+          <span class="card-idx">STEP 06</span>
+        </div>
+        <div>
+          <h3>360° 3D 翻牌一圈</h3>
+          <p>外层网格开启 perspective: 1000px，每张卡片绕中心轴完整旋转 360° 归位。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">07</div>
+          <span class="card-idx">STEP 07</span>
+        </div>
+        <div>
+          <h3>二维对角线波浪</h3>
+          <p>按行号 + 列号（row + col）计算延迟，形成从左上向右下斜扫的波浪阵型。</p>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="card-top">
+          <div class="card-icon">08</div>
+          <span class="card-idx">STEP 08</span>
+        </div>
+        <div>
+          <h3>防连点动画取消</h3>
+          <p>切换模式瞬间自动 cancel() 上一轮未完成动画，防止状态叠加错乱。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部原理摘要 -->
+    <div class="info-bar">
+      <span><strong>驱动升级：</strong> 原生 Web Animations API (card.animate) + 显式状态重置</span>
+      <span><strong>四种差异：</strong> 75px 垂直上浮 / 0.2→1.12x 过冲缩放 / 360° 3D 翻牌 / 对角线斜向波浪</span>
+    </div>
+  </div>
+
+  <script>
+    const cards = Array.from(document.querySelectorAll('.s-card'));
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const replayBtn = document.getElementById('replay-btn');
+
+    let currentAnim = 'fadeUp';
+    let activeAnimations = [];
+
+    // 4 套特征鲜明的关键帧配置（第 3 项升级为完整的 360° 立体翻转一圈）
+    const ANIM_PRESETS = {
+      fadeUp: {
+        keyframes: [
+          { opacity: 0, transform: 'translate3d(0, 75px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        duration: 600,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        stepDelay: 110,
+        isDiagonal: false
+      },
+      pop: {
+        keyframes: [
+          { opacity: 0, transform: 'scale(0.2)' },
+          { opacity: 1, transform: 'scale(1.12)', offset: 0.7 },
+          { opacity: 1, transform: 'scale(0.96)', offset: 0.88 },
+          { opacity: 1, transform: 'scale(1)' }
+        ],
+        duration: 680,
+        easing: 'ease-out',
+        stepDelay: 110,
+        isDiagonal: false
+      },
+      flip: {
+        keyframes: [
+          { opacity: 0, transform: 'perspective(900px) rotateY(-360deg) scale(0.65)', transformOrigin: 'center center' },
+          { opacity: 1, transform: 'perspective(900px) rotateY(-180deg) scale(1.06)', transformOrigin: 'center center', offset: 0.5 },
+          { opacity: 1, transform: 'perspective(900px) rotateY(0deg) scale(1)', transformOrigin: 'center center' }
+        ],
+        duration: 850,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        stepDelay: 120,
+        isDiagonal: false
+      },
+      diagonal: {
+        keyframes: [
+          { opacity: 0, transform: 'translate3d(-60px, -60px, 0) scale(0.6) rotate(-8deg)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)' }
+        ],
+        duration: 620,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        stepDelay: 150,
+        isDiagonal: true
+      }
+    };
+
+    // 核心播放函数：每次调用先取消旧动画、恢复隐藏初始态，再逐一触发延迟播放
+    function playStaggerAnimation(type) {
+      activeAnimations.forEach((anim) => anim.cancel());
+      activeAnimations = [];
+
+      const preset = ANIM_PRESETS[type];
+      const cols = window.innerWidth <= 480 ? 1 : (window.innerWidth <= 860 ? 2 : 4);
+
+      cards.forEach((card) => {
+        card.style.opacity = '0';
+      });
+
+      requestAnimationFrame(() => {
+        cards.forEach((card, idx) => {
+          const row = Math.floor(idx / cols);
+          const col = idx % cols;
+          const orderIndex = preset.isDiagonal ? (row + col) : idx;
+
+          const anim = card.animate(preset.keyframes, {
+            duration: preset.duration,
+            delay: orderIndex * preset.stepDelay,
+            easing: preset.easing,
+            fill: 'forwards'
+          });
+
+          activeAnimations.push(anim);
+        });
+      });
+    }
+
+    // 页面加载自动播放
+    window.addEventListener('DOMContentLoaded', () => {
+      playStaggerAnimation(currentAnim);
+    });
+
+    // 切换 4 种入场动效模式
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentAnim = btn.getAttribute('data-anim');
+        playStaggerAnimation(currentAnim);
+      });
+    });
+
+    // 点击重播按钮
+    replayBtn.addEventListener('click', () => {
+      playStaggerAnimation(currentAnim);
+    });
+  </script>
+</body>
+</html>

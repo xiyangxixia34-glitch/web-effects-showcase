@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>无限滚动跑马灯特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #151923;
+      --border: #262d3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 0;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      padding: 0 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 控制按钮栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0b0d12;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ================= 跑马灯全宽展示舞台 ================= */
+    .marquee-showcase {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      margin-bottom: 36px;
+      padding: 28px 0;
+      background: rgba(21, 25, 35, 0.55);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      /* 左右边缘渐隐遮罩，让进出更柔和 */
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+    }
+
+    .marquee-row {
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      user-select: none;
+    }
+
+    .marquee-track {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      will-change: transform;
+    }
+
+    /* 轨道 1：巨幅镂空与实心交替文字 */
+    .big-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 28px;
+      padding-right: 28px;
+      font-size: clamp(2rem, 4.5vw, 3.4rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      white-space: nowrap;
+      color: var(--text);
+      transition: color 0.25s ease;
+    }
+
+    .big-item .outline {
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(241, 245, 249, 0.45);
+      transition: -webkit-text-stroke-color 0.25s ease;
+    }
+
+    .marquee-row:hover .big-item .outline {
+      -webkit-text-stroke-color: var(--accent);
+    }
+
+    .big-item .dot {
+      color: var(--accent);
+      font-size: 1.4rem;
+    }
+
+    /* 轨道 2 & 3：彩色胶囊技术/风格标签 */
+    .pill-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 16px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 600;
+      color: #cbd5e1;
+      white-space: nowrap;
+      transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .pill-item:hover {
+      border-color: var(--pink);
+      color: #ffffff;
+      background: rgba(244, 114, 182, 0.14);
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .pill-item:nth-child(even) .pill-dot {
+      background: var(--pink);
+    }
+
+    /* 底部静态原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 165px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--accent);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #06 · INFINITE MARQUEE</span>
+      <h1>无限滚动跑马灯特效</h1>
+      <p>鼠标悬停在跑马灯上可丝滑减速暂停；上下滚动鼠标滚轮可触发速度爆发加速</p>
+    </header>
+
+    <!-- 方向与速度控制按钮 -->
+    <div class="switcher">
+      <button class="mode-btn" id="reverse-btn">切换全局滚动方向 (⇄)</button>
+      <button class="mode-btn active" data-speed="1">标准巡航 (1x)</button>
+      <button class="mode-btn" data-speed="2.2">高速穿梭 (2.2x)</button>
+      <button class="mode-btn" id="hover-mode-btn">悬停行为：丝滑暂停</button>
+    </div>
+  </div>
+
+  <!-- 全宽三层交错无限跑马灯舞台 -->
+  <div class="marquee-showcase">
+    <!-- 第 1 行：巨幅描边标题（悬停触发暂停或反向） -->
+    <div class="marquee-row" data-base-speed="1.2" data-dir="-1">
+      <div class="marquee-track">
+        <div class="big-item">
+          <span>CREATIVE WEB EFFECTS</span>
+          <span class="dot">✦</span>
+          <span class="outline">INTERACTIVE DESIGN</span>
+          <span class="dot">✦</span>
+          <span>MOTION & PHYSICS</span>
+          <span class="dot">✦</span>
+          <span class="outline">FRONTEND SHOWCASE</span>
+          <span class="dot">✦</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第 2 行：技术与特效胶囊标签（向左流动） -->
+    <div class="marquee-row" data-base-speed="0.9" data-dir="-1">
+      <div class="marquee-track">
+        <div class="pill-item"><span class="pill-dot"></span>Custom Cursor</div>
+        <div class="pill-item"><span class="pill-dot"></span>Cursor Trail & Particles</div>
+        <div class="pill-item"><span class="pill-dot"></span>Magnetic Buttons</div>
+        <div class="pill-item"><span class="pill-dot"></span>Spotlight Reveal</div>
+        <div class="pill-item"><span class="pill-dot"></span>Repel & Attract Field</div>
+        <div class="pill-item"><span class="pill-dot"></span>3D Tilt Parallax</div>
+        <div class="pill-item"><span class="pill-dot"></span>Scramble Typography</div>
+        <div class="pill-item"><span class="pill-dot"></span>Glassmorphism UI</div>
+      </div>
+    </div>
+
+    <!-- 第 3 行：反向交错胶囊标签（向右流动） -->
+    <div class="marquee-row" data-base-speed="0.85" data-dir="1">
+      <div class="marquee-track">
+        <div class="pill-item"><span class="pill-dot"></span>60FPS RequestAnimationFrame</div>
+        <div class="pill-item"><span class="pill-dot"></span>Zero-Lag GPU Transform</div>
+        <div class="pill-item"><span class="pill-dot"></span>Scroll Velocity Boost</div>
+        <div class="pill-item"><span class="pill-dot"></span>Spring Damping Physics</div>
+        <div class="pill-item"><span class="pill-dot"></span>Canvas 2D Engine</div>
+        <div class="pill-item"><span class="pill-dot"></span>CSS Masking & Shaders</div>
+        <div class="pill-item"><span class="pill-dot"></span>Micro-Interactions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部纯静态原理说明卡片 -->
+  <div class="container">
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>双倍克隆无缝衔接</h3>
+          <p>自动克隆一份完整轨道首尾相接，当第一组完全移出视口宽度的瞬间重置坐标偏移，肉眼实现零跳变无限循环。</p>
+        </div>
+        <span class="card-tag">SEAMLESS CLONE LOOP</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>平滑速度插值（Lerp）</h3>
+          <p>鼠标悬停暂停或切换方向时，不直接硬切断动画，而是通过线性插值让速度平滑过渡到 0 或反向速度。</p>
+        </div>
+        <span class="card-tag">SMOOTH VELOCITY LERP</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>滚轮动能加速反馈</h3>
+          <p>监听页面 `wheel` 滚动事件，将滚轮瞬时速度叠加到跑马灯推力上，滑得越快滚得越快，松手后自动衰减回稳。</p>
+        </div>
+        <span class="card-tag">SCROLL-VELOCITY BOOST</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const rows = document.querySelectorAll('.marquee-row');
+    let globalSpeedMult = 1;
+    let globalDirection = 1; // 1 为默认方向，-1 为全局反转
+    let hoverAction = 'pause'; // 'pause' 或 'reverse'
+    let scrollBoost = 0;
+
+    // 初始化每一行轨道实例
+    const marqueeInstances = Array.from(rows).map((row) => {
+      const track = row.querySelector('.marquee-track');
+      // 自动克隆一份内容并追加，保证无论屏幕多宽都能无缝衔接
+      const clone = track.cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      row.appendChild(clone);
+
+      const state = {
+        row,
+        tracks: [track, clone],
+        baseSpeed: parseFloat(row.getAttribute('data-base-speed')) || 1,
+        dir: parseFloat(row.getAttribute('data-dir')) || -1,
+        offset: 0,
+        currentVelocity: 0,
+        isHovered: false
+      };
+
+      row.addEventListener('mouseenter', () => { state.isHovered = true; });
+      row.addEventListener('mouseleave', () => { state.isHovered = false; });
+
+      return state;
+    });
+
+    // 监听鼠标滚轮，给跑马灯注入瞬时加速度
+    window.addEventListener('wheel', (e) => {
+      // 限制单次最大冲量，防止过快看不清
+      const impulse = Math.max(-18, Math.min(18, e.deltaY * 0.06));
+      scrollBoost += impulse;
+    }, { passive: true });
+
+    // 主动画循环
+    function animateMarquee() {
+      // 滚轮额外加速冲量每帧平滑衰减
+      scrollBoost *= 0.92;
+      if (Math.abs(scrollBoost) < 0.01) scrollBoost = 0;
+
+      marqueeInstances.forEach((item) => {
+        const singleWidth = item.tracks[0].offsetWidth;
+        if (singleWidth === 0) return;
+
+        // 计算目标速度
+        let targetVel = item.baseSpeed * item.dir * globalDirection * globalSpeedMult;
+
+        // 叠加滚轮方向推力
+        targetVel += scrollBoost * (item.dir * -0.4);
+
+        // 处理鼠标悬停状态（丝滑暂停 或 悬停反向）
+        if (item.isHovered) {
+          targetVel = hoverAction === 'pause' ? 0 : -targetVel;
+        }
+
+        // 使用 Lerp 线性插值让加速、刹车和变向丝滑过渡
+        item.currentVelocity += (targetVel - item.currentVelocity) * 0.08;
+        item.offset += item.currentVelocity;
+
+        // 无缝循环坐标取模重置
+        if (item.offset <= -singleWidth) {
+          item.offset += singleWidth;
+        } else if (item.offset >= 0) {
+          item.offset -= singleWidth;
+        }
+
+        const transformValue = `translate3d(${item.offset}px, 0, 0)`;
+        item.tracks[0].style.transform = transformValue;
+        item.tracks[1].style.transform = transformValue;
+      });
+
+      requestAnimationFrame(animateMarquee);
+    }
+
+    animateMarquee();
+
+    // 1. 全局切换方向按钮
+    const reverseBtn = document.getElementById('reverse-btn');
+    reverseBtn.addEventListener('click', () => {
+      globalDirection *= -1;
+      reverseBtn.classList.toggle('active');
+    });
+
+    // 2. 切换基础速度倍率
+    const speedBtns = document.querySelectorAll('.mode-btn[data-speed]');
+    speedBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        speedBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        globalSpeedMult = parseFloat(btn.getAttribute('data-speed'));
+      });
+    });
+
+    // 3. 切换悬停交互行为（丝滑暂停 vs 悬停反向）
+    const hoverModeBtn = document.getElementById('hover-mode-btn');
+    hoverModeBtn.addEventListener('click', () => {
+      hoverAction = hoverAction === 'pause' ? 'reverse' : 'pause';
+      hoverModeBtn.textContent = hoverAction === 'pause'
+        ? '悬停行为：丝滑暂停'
+        : '悬停行为：悬停反向';
+      hoverModeBtn.classList.toggle('active');
+    });
+  </script>
+</body>
+</html>

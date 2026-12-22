@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>光标拖尾与粒子特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --border: #2a2f3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 全屏粒子画布（置顶且穿透点击） */
+    #trail-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .container {
+      max-width: 920px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* 模式切换按钮组 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0f1115;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* 静态说明信息卡片（无误导点击效果） */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .info-box {
+      background: rgba(24, 27, 34, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 185px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--accent);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏粒子与拖尾绘制画布 -->
+  <canvas id="trail-canvas"></canvas>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #02 · CURSOR TRAIL & PARTICLES</span>
+      <h1>光标拖尾与粒子特效</h1>
+      <p>在屏幕任意位置滑动或点击鼠标，切换下方按钮体验 5 种不同风格的拖尾特效</p>
+    </header>
+
+    <!-- 5 种拖尾模式切换器 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-mode="stars">1. 梦幻闪烁星星</button>
+      <button class="mode-btn" data-mode="stickers">2. 可爱飘浮贴纸</button>
+      <button class="mode-btn" data-mode="ribbon">3. 丝滑霓虹彩带</button>
+      <button class="mode-btn" data-mode="pixels">4. 复古像素方块</button>
+      <button class="mode-btn" data-mode="ghost">5. 几何光晕残影</button>
+    </div>
+
+    <!-- 纯静态信息文本框 -->
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>零延迟高频采样</h3>
+          <p>直接监听鼠标移动坐标并依据移动距离插值补点，即使快速甩动鼠标，粒子与彩带也不会断裂。</p>
+        </div>
+        <span class="card-tag">DISTANCE INTERPOLATION</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>独立 Canvas 渲染管线</h3>
+          <p>所有星星、贴纸与残影均在独立透明画布中绘制，自动生命周期回收，不产生多余 DOM 节点卡顿。</p>
+        </div>
+        <span class="card-tag">60FPS · ZERO DOM BLOAT</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>支持点击爆发彩蛋</h3>
+          <p>除了滑动拖尾外，在画面空白处点击鼠标左键还会触发一圈额外的粒子喷射爆发效果。</p>
+        </div>
+        <span class="card-tag">CLICK BURST · INTERACTIVE</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('trail-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    // 适配高清屏 (Retina) 保证像素块与文字边缘锐利
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    let currentMode = 'stars';
+    let particles = [];
+    let ribbonPoints = [];
+    let lastX = null;
+    let lastY = null;
+    let hue = 190;
+
+    const STICKERS = ['✨', '💖', '👾', '🌸', '⚡', '🍬', '⭐', '🎀'];
+    const PALETTE = ['#38bdf8', '#f472b6', '#facc15', '#a855f7', '#34d399', '#fb7185'];
+
+    // 绘制四角星路径
+    function drawStar(cx, cy, spikes, outerR, innerR, rotation, color, alpha) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      let rot = Math.PI / 2 * 3;
+      let step = Math.PI / spikes;
+      ctx.moveTo(0, -outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(Math.cos(rot) * outerR, Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(Math.cos(rot) * innerR, Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 生成单个粒子
+    function spawnParticle(x, y, isBurst = false) {
+      const speedMult = isBurst ? 2.4 : 1;
+      const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+
+      if (currentMode === 'stars') {
+        particles.push({
+          type: 'star',
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 2.2 * speedMult,
+          vy: (Math.random() - 0.5) * 2.2 * speedMult - 0.5,
+          gravity: 0.04,
+          size: Math.random() * 6 + 5,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.12,
+          color,
+          life: 1,
+          decay: Math.random() * 0.018 + 0.018
+        });
+      } else if (currentMode === 'stickers') {
+        particles.push({
+          type: 'sticker',
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 1.6 * speedMult,
+          vy: -Math.random() * 1.4 - 0.6, // 向上轻盈飘浮
+          emoji: STICKERS[Math.floor(Math.random() * STICKERS.length)],
+          size: Math.random() * 8 + 18,
+          rotation: (Math.random() - 0.5) * 0.4,
+          vRot: (Math.random() - 0.5) * 0.03,
+          life: 1,
+          decay: 0.015
+        });
+      } else if (currentMode === 'pixels') {
+        const gridSize = 8;
+        particles.push({
+          type: 'pixel',
+          x: Math.round(x / gridSize) * gridSize,
+          y: Math.round(y / gridSize) * gridSize,
+          vx: (Math.random() - 0.5) * 3 * speedMult,
+          vy: (Math.random() - 0.5) * 3 * speedMult,
+          size: Math.random() > 0.5 ? 8 : 12,
+          color,
+          life: 1,
+          decay: 0.025
+        });
+      } else if (currentMode === 'ghost') {
+        particles.push({
+          type: 'ghost',
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          size: isBurst ? 24 : 16,
+          color: `hsl(${hue}, 90%, 65%)`,
+          life: 1,
+          decay: 0.035
+        });
+      }
+    }
+
+    // 鼠标移动插值生成（高速移动也不留断层）
+    window.addEventListener('mousemove', (e) => {
+      const x = e.clientX;
+      const y = e.clientY;
+      hue = (hue + 3) % 360;
+
+      if (currentMode === 'ribbon') {
+        ribbonPoints.push({ x, y, life: 1, hue });
+        return;
+      }
+
+      if (lastX === null || lastY === null) {
+        lastX = x;
+        lastY = y;
+      }
+
+      const dx = x - lastX;
+      const dy = y - lastY;
+      const dist = Math.hypot(dx, dy);
+
+      // 根据不同模式控制生成密度
+      const step = currentMode === 'stickers' ? 28 : (currentMode === 'ghost' ? 10 : 12);
+
+      if (dist >= step) {
+        const count = Math.min(Math.floor(dist / step), 8);
+        for (let i = 1; i <= count; i++) {
+          const ix = lastX + (dx * i) / count;
+          const iy = lastY + (dy * i) / count;
+          spawnParticle(ix, iy, false);
+        }
+        lastX = x;
+        lastY = y;
+      }
+    }, { passive: true });
+
+    // 点击画面触发粒子爆发
+    window.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      if (currentMode === 'ribbon') return;
+      for (let i = 0; i < 14; i++) {
+        spawnParticle(e.clientX, e.clientY, true);
+      }
+    });
+
+    // 主渲染循环
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. 渲染霓虹彩带模式
+      if (currentMode === 'ribbon' && ribbonPoints.length > 1) {
+        for (let i = 1; i < ribbonPoints.length; i++) {
+          const p1 = ribbonPoints[i - 1];
+          const p2 = ribbonPoints[i];
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = `hsla(${p2.hue}, 95%, 65%, ${p2.life})`;
+          ctx.lineWidth = p2.life * 10;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+      }
+
+      // 更新彩带生命值
+      for (let i = ribbonPoints.length - 1; i >= 0; i--) {
+        ribbonPoints[i].life -= 0.032;
+        if (ribbonPoints[i].life <= 0) {
+          ribbonPoints.splice(i, 1);
+        }
+      }
+
+      // 2. 渲染其余 4 种粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.gravity) p.vy += p.gravity;
+        if (p.vRot) p.rotation += p.vRot;
+        p.life -= p.decay;
+
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        if (p.type === 'star') {
+          drawStar(p.x, p.y, 4, p.size * p.life, p.size * 0.4 * p.life, p.rotation, p.color, p.life);
+        } else if (p.type === 'sticker') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation);
+          ctx.globalAlpha = Math.min(1, p.life * 1.4);
+          ctx.font = `${p.size}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          // 贴纸白色描边阴影质感
+          ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+          ctx.shadowBlur = 6;
+          ctx.fillText(p.emoji, 0, 0);
+          ctx.restore();
+        } else if (p.type === 'pixel') {
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+          ctx.restore();
+        } else if (p.type === 'ghost') {
+          ctx.save();
+          ctx.globalAlpha = p.life * 0.65;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+    render();
+
+    // 切换拖尾模式
+    const modeButtons = document.querySelectorAll('.mode-btn');
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.getAttribute('data-mode');
+        particles = [];
+        ribbonPoints = [];
+        lastX = null;
+        lastY = null;
+      });
+    });
+  </script>
+</body>
+</html>

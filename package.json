@@ -1,0 +1,53 @@
+{
+  "name": "web-effects-showcase",
+  "version": "1.0.0",
+  "description": "43 zero-dependency, single-file web interaction effects — an interactive gallery and a universal Agent Skill for recommendation, page generation and project integration.",
+  "type": "module",
+  "bin": {
+    "fx": "bin/fx.mjs",
+    "web-effects": "bin/fx.mjs"
+  },
+  "files": [
+    "bin",
+    "demos",
+    "skills",
+    "catalog",
+    "assets",
+    "docs",
+    "scripts/build_catalog.py",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "fx": "node bin/fx.mjs",
+    "build": "python scripts/build_catalog.py",
+    "validate": "node bin/fx.mjs validate",
+    "test": "node --test scripts/test_cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "agent-skill",
+    "ai-skill",
+    "web-effects",
+    "css",
+    "canvas",
+    "interactions",
+    "animation",
+    "frontend",
+    "gallery",
+    "zero-dependencies"
+  ],
+  "license": "MIT",
+  "author": "xiyangxixia34-glitch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiyangxixia34-glitch/web-effects-showcase.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xiyangxixia34-glitch/web-effects-showcase/issues"
+  },
+  "homepage": "https://github.com/xiyangxixia34-glitch/web-effects-showcase#readme"
+}

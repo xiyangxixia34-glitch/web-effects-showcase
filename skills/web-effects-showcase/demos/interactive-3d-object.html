@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 物体交互展示特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .ctrl-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .ctrl-btn:hover { border-color: var(--accent); }
+    .ctrl-btn.active { background: var(--accent); color: #07090f; border-color: var(--accent); }
+
+    .viewer-stage {
+      position: relative;
+      width: 100%;
+      height: 430px;
+      background: radial-gradient(circle at 50% 45%, #162038 0%, #090c14 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55), inset 0 0 36px rgba(56, 189, 248, 0.06);
+    }
+
+    .viewer-stage:active { cursor: grabbing; }
+
+    #object-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .viewer-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .viewer-hud strong { color: var(--accent); }
+
+    .viewer-bottom-tip {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: monospace;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #37 · 3D INTERACTIVE OBJECT SHOWCASE</span>
+      <h1>3D 物体交互展示与视角微动</h1>
+      <p>移动鼠标体验随视角轻柔跟随微动（Mouse Peek），按住拖拽可 360° 全方位检视立体模型，滚动滚轮可自由缩放</p>
+    </header>
+
+    <div class="controls">
+      <button class="ctrl-btn active" data-model="crystal">1. 星际二十面体能量晶核</button>
+      <button class="ctrl-btn" data-model="torus">2. 赛博环面扭结体 (Torus)</button>
+      <button class="ctrl-btn" data-model="gyro">3. 三轴悬架星盘仪器</button>
+      <button class="ctrl-btn" id="wireframe-btn">🕸️ 线框透视模式：关闭</button>
+    </div>
+
+    <div class="viewer-stage" id="viewer-stage">
+      <div class="viewer-hud">
+        <span>MODEL: <strong id="model-hud">ICOSAHEDRON CRYSTAL</strong></span>
+        <span id="zoom-hud">ZOOM: 1.00X · PEEK: ACTIVE</span>
+      </div>
+      <canvas id="object-canvas"></canvas>
+      <div class="viewer-bottom-tip">[ 鼠标悬停视角微动 · 按住拖拽 360° 旋转 · 滚轮缩放比例 ]</div>
+    </div>
+
+    <div class="grid">
+      <div class="info-box">
+        <h3>双层姿态叠加（拖拽 + 视角微动）</h3>
+        <p>在主旋转角基础上叠加鼠标相对视口中心的微倾偏移量（±16°），不拖拽时模型也会随鼠标眼神优雅侧倾。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>实时法线点积定向光照着色</h3>
+        <p>逐面计算三角形空间法向量与平行光源的点积，实时明暗着色并搭配画家算法（Painter's Algorithm）深度排序。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>零外部引擎依赖 3D 管线</h3>
+        <p>纯原生 JavaScript 构建顶点投影矩阵、背面剔除与多面体拓扑网格，单文件秒开即用，60FPS 满帧运行。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('viewer-stage');
+    const canvas = document.getElementById('object-canvas');
+    const ctx = canvas.getContext('2d');
+    const modelHud = document.getElementById('model-hud');
+    const zoomHud = document.getElementById('zoom-hud');
+
+    let width = 0;
+    let height = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = stage.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // 模型 A：正二十面体能量晶核 (Icosahedron)
+    function buildIcosahedron(radius = 125) {
+      const t = (1 + Math.sqrt(5)) / 2;
+      const rawVerts = [
+        [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+        [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+        [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]
+      ];
+      const vertices = rawVerts.map((v) => {
+        const len = Math.hypot(v[0], v[1], v[2]);
+        return { x: (v[0] / len) * radius, y: (v[1] / len) * radius, z: (v[2] / len) * radius };
+      });
+      const faceList = [
+        0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+        1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+        3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+        4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1
+      ];
+      const faces = [];
+      for (let i = 0; i < faceList.length; i += 3) {
+        faces.push([faceList[i], faceList[i + 1], faceList[i + 2]]);
+      }
+      return { vertices, faces, baseColor: new Array(56, 189, 248), name: 'ICOSAHEDRON CRYSTAL' };
+    }
+
+    // 模型 B：赛博环面体 (3D Torus)
+    function buildTorus(R = 92, r = 38, segU = 24, segV = 14) {
+      const vertices = [];
+      const faces = [];
+      for (let i = 0; i < segU; i++) {
+        const u = (i / segU) * Math.PI * 2;
+        for (let j = 0; j < segV; j++) {
+          const v = (j / segV) * Math.PI * 2;
+          const x = (R + r * Math.cos(v)) * Math.cos(u);
+          const y = (R + r * Math.cos(v)) * Math.sin(u);
+          const z = r * Math.sin(v);
+          vertices.push({ x, y, z });
+        }
+      }
+      for (let i = 0; i < segU; i++) {
+        const nextI = (i + 1) % segU;
+        for (let j = 0; j < segV; j++) {
+          const nextJ = (j + 1) % segV;
+          const a = i * segV + j;
+          const b = nextI * segV + j;
+          const c = nextI * segV + nextJ;
+          const d = i * segV + nextJ;
+          faces.push([a, b, c]);
+          faces.push([a, c, d]);
+        }
+      }
+      return { vertices, faces, baseColor: new Array(168, 85, 247), name: 'CYBER TORUS RING' };
+    }
+
+    // 模型 C：双环星盘陀螺仪 + 核心八面体
+    function buildAstrolabe() {
+      const vertices = [];
+      const faces = [];
+
+      function addRing(radius, tube, tiltX, tiltZ, segs = 28) {
+        const startIdx = vertices.length;
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const rIn = radius - tube;
+          const rOut = radius + tube;
+          const pts = [
+            [rIn * Math.cos(a), rIn * Math.sin(a), -tube * 0.6],
+            [rOut * Math.cos(a), rOut * Math.sin(a), -tube * 0.6],
+            [rOut * Math.cos(a), rOut * Math.sin(a), tube * 0.6],
+            [rIn * Math.cos(a), rIn * Math.sin(a), tube * 0.6]
+          ];
+          pts.forEach((p) => {
+            const y1 = p[1] * Math.cos(tiltX) - p[2] * Math.sin(tiltX);
+            const z1 = p[2] * Math.cos(tiltX) + p[1] * Math.sin(tiltX);
+            const x2 = p[0] * Math.cos(tiltZ) - y1 * Math.sin(tiltZ);
+            const y2 = y1 * Math.cos(tiltZ) + p[0] * Math.sin(tiltZ);
+            vertices.push({ x: x2, y: y2, z: z1 });
+          });
+        }
+        for (let i = 0; i < segs; i++) {
+          const n = (i + 1) % segs;
+          for (let k = 0; k < 4; k++) {
+            const nk = (k + 1) % 4;
+            const p0 = startIdx + i * 4 + k;
+            const p1 = startIdx + n * 4 + k;
+            const p2 = startIdx + n * 4 + nk;
+            const p3 = startIdx + i * 4 + nk;
+            faces.push([p0, p1, p2], [p0, p2, p3]);
+          }
+        }
+      }
+
+      addRing(126, 7, 0.35, 0.2);
+      addRing(96, 6, -0.85, 0.5);
+
+      const cIdx = vertices.length;
+      const cr = 42;
+      vertices.push(
+        { x: 0, y: -cr * 1.3, z: 0 }, { x: 0, y: cr * 1.3, z: 0 },
+        { x: cr, y: 0, z: 0 }, { x: -cr, y: 0, z: 0 },
+        { x: 0, y: 0, z: cr }, { x: 0, y: 0, z: -cr }
+      );
+      faces.push(
+        [cIdx, cIdx + 2, cIdx + 4], [cIdx, cIdx + 4, cIdx + 3],
+        [cIdx, cIdx + 3, cIdx + 5], [cIdx, cIdx + 5, cIdx + 2],
+        [cIdx + 1, cIdx + 4, cIdx + 2], [cIdx + 1, cIdx + 3, cIdx + 4],
+        [cIdx + 1, cIdx + 5, cIdx + 3], [cIdx + 1, cIdx + 2, cIdx + 5]
+      );
+
+      return { vertices, faces, baseColor: new Array(244, 114, 182), name: 'ASTROLABE GYRO' };
+    }
+
+    const MODELS = {
+      crystal: buildIcosahedron(),
+      torus: buildTorus(),
+      gyro: buildAstrolabe()
+    };
+
+    let activeModel = MODELS.crystal;
+    let isWireframe = false;
+    // ================= 2. 360° 拖拽、Mouse Peek 视角微动与滚轮缩放 =================
+    let rotX = 0.35;
+    let rotY = 0.45;
+    let velX = 0.006;
+    let velY = 0.002;
+
+    let peekX = 0;
+    let peekY = 0;
+    let targetPeekX = 0;
+    let targetPeekY = 0;
+
+    let zoom = 1.0;
+    let targetZoom = 1.0;
+
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    stage.addEventListener('pointermove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      const normX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      const normY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      targetPeekY = normX * 0.28;
+      targetPeekX = -normY * 0.28;
+
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      velY = dx * 0.0075;
+      velX = -dy * 0.0075;
+      rotY += velY;
+      rotX += velX;
+    });
+
+    stage.addEventListener('pointerleave', () => {
+      targetPeekX = 0;
+      targetPeekY = 0;
+    });
+
+    stage.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      stage.setPointerCapture(e.pointerId);
+    });
+
+    function endDrag() {
+      isDragging = false;
+    }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      targetZoom = Math.max(0.55, Math.min(1.85, targetZoom - e.deltaY * 0.001));
+    }, { passive: false });
+
+    // ================= 3. 3D 实时光照着色与画家算法渲染循环 =================
+    const lightDir = { x: 0.45, y: -0.65, z: 0.62 };
+    const lightLen = Math.hypot(lightDir.x, lightDir.y, lightDir.z);
+    lightDir.x /= lightLen;
+    lightDir.y /= lightLen;
+    lightDir.z /= lightLen;
+
+    function render3D() {
+      ctx.clearRect(0, 0, width, height);
+
+      peekX += (targetPeekX - peekX) * 0.1;
+      peekY += (targetPeekY - peekY) * 0.1;
+      zoom += (targetZoom - zoom) * 0.12;
+      zoomHud.textContent = `ZOOM: ${zoom.toFixed(2)}X · PEEK: ACTIVE`;
+
+      if (!isDragging) {
+        velY = velY * 0.95 + 0.0055 * 0.05;
+        velX = velX * 0.95;
+        rotY += velY;
+        rotX += velX;
+      }
+
+      const finalRx = rotX + peekX;
+      const finalRy = rotY + peekY;
+
+      const sinX = Math.sin(finalRx);
+      const cosX = Math.cos(finalRx);
+      const sinY = Math.sin(finalRy);
+      const cosY = Math.cos(finalRy);
+
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const fov = 460 * zoom;
+
+      const projected = activeModel.vertices.map((v) => {
+        const x1 = v.x * cosY - v.z * sinY;
+        const z1 = v.z * cosY + v.x * sinY;
+        const y2 = v.y * cosX - z1 * sinX;
+        const z2 = z1 * cosX + v.y * sinX;
+
+        const scale = fov / (fov + z2 + 240);
+        return {
+          x3d: x1,
+          y3d: y2,
+          z3d: z2,
+          px: cx + x1 * scale,
+          py: cy + y2 * scale
+        };
+      });
+
+      const renderFaces = [];
+      const br = activeModel.baseColor[0];
+      const bg = activeModel.baseColor[1];
+      const bb = activeModel.baseColor[2];
+
+      for (let i = 0; i < activeModel.faces.length; i++) {
+        const face = activeModel.faces[i];
+        const a = projected[face[0]];
+        const b = projected[face[1]];
+        const c = projected[face[2]];
+
+        const ux = b.x3d - a.x3d;
+        const uy = b.y3d - a.y3d;
+        const uz = b.z3d - a.z3d;
+
+        const vx = c.x3d - a.x3d;
+        const vy = c.y3d - a.y3d;
+        const vz = c.z3d - a.z3d;
+
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+
+        if (!isWireframe && nz >= 0) continue;
+
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nLen;
+        ny /= nLen;
+        nz /= nLen;
+
+        const diffuse = Math.max(0, -(nx * lightDir.x + ny * lightDir.y + nz * lightDir.z));
+        const shade = 0.24 + diffuse * 0.86;
+        const avgZ = (a.z3d + b.z3d + c.z3d) / 3;
+
+        renderFaces.push({ a, b, c, avgZ, shade });
+      }
+
+      renderFaces.sort((f1, f2) => f2.avgZ - f1.avgZ);
+
+      for (let i = 0; i < renderFaces.length; i++) {
+        const item = renderFaces[i];
+        const a = item.a;
+        const b = item.b;
+        const c = item.c;
+        const shade = item.shade;
+
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.lineTo(c.px, c.py);
+        ctx.closePath();
+
+        if (isWireframe) {
+          ctx.strokeStyle = `rgba(${br}, ${bg}, ${bb}, 0.55)`;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        } else {
+          const r = Math.min(255, Math.round(br * shade));
+          const g = Math.min(255, Math.round(bg * shade));
+          const bl = Math.min(255, Math.round(bb * shade));
+          ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+
+      requestAnimationFrame(render3D);
+    }
+
+    requestAnimationFrame(render3D);
+
+    const modelBtns = document.querySelectorAll('.ctrl-btn[data-model]');
+    modelBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modelBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const key = btn.getAttribute('data-model');
+        activeModel = MODELS[key];
+        modelHud.textContent = activeModel.name;
+      });
+    });
+
+    const wireBtn = document.getElementById('wireframe-btn');
+    wireBtn.addEventListener('click', () => {
+      isWireframe = !isWireframe;
+      wireBtn.textContent = isWireframe ? '🕸️ 线框透视模式：开启' : '🕸️ 线框透视模式：关闭';
+      wireBtn.classList.toggle('active', isWireframe);
+    });
+  </script>
+</body>
+</html>

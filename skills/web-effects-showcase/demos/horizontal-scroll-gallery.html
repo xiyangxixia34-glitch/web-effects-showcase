@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>横向滚动画廊特效 (Horizontal Scroll) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 顶部固定进度指示 HUD */
+    .top-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(8, 10, 15, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-content {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hud-content strong {
+      color: var(--accent);
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f472b6);
+      will-change: width;
+    }
+
+    /* ================= 1. 首屏纵向引导区 ================= */
+    .intro-section {
+      min-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 80px 20px 40px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    .intro-section h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .intro-section p {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 580px;
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+
+    .scroll-hint {
+      font-family: monospace;
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 2px;
+      animation: pulseDown 1.6s infinite;
+    }
+
+    @keyframes pulseDown {
+      0%, 100% { transform: translateY(0); opacity: 0.7; }
+      50%      { transform: translateY(8px); opacity: 1; }
+    }
+
+    /* ================= 2. 核心横向滚动黏性轨道 ================= */
+    /* 外层超长垂直滚动容器（高度决定横向滑动的行程长度与细腻度） */
+    .horizontal-scroll-wrapper {
+      position: relative;
+      height: 360vh;
+    }
+
+    /* 内层 Sticky 黏性视口（锁定在屏幕正中央） */
+    .sticky-viewport {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.06), transparent 70%);
+    }
+
+    /* 巨幅背景水印大字（随横向进度缓慢逆向漂移） */
+    .bg-watermark {
+      position: absolute;
+      top: 50%;
+      left: 5%;
+      transform: translateY(-50%);
+      font-size: clamp(6rem, 16vw, 14rem);
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.03);
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      will-change: transform;
+    }
+
+    /* 横向排列的卡片长廊轨道 */
+    .horizontal-track {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      padding: 0 10vw;
+      will-change: transform;
+    }
+
+    /* 单张横向画廊展品卡片 */
+    .h-card {
+      flex-shrink: 0;
+      width: clamp(320px, 38vw, 480px);
+      height: 440px;
+      border-radius: 24px;
+      padding: 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 56px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .h-theme-1 {
+      background: radial-gradient(circle at 80% 20%, rgba(56, 189, 248, 0.3), transparent 55%),
+                  linear-gradient(155deg, #111a2e 0%, #090d16 100%);
+    }
+    .h-theme-2 {
+      background: radial-gradient(circle at 80% 20%, rgba(168, 85, 247, 0.32), transparent 55%),
+                  linear-gradient(155deg, #1d122e 0%, #0b0714 100%);
+    }
+    .h-theme-3 {
+      background: radial-gradient(circle at 80% 20%, rgba(244, 114, 182, 0.3), transparent 55%),
+                  linear-gradient(155deg, #291124 0%, #10070e 100%);
+    }
+    .h-theme-4 {
+      background: radial-gradient(circle at 80% 20%, rgba(52, 211, 153, 0.3), transparent 55%),
+                  linear-gradient(155deg, #0b2622 0%, #06100e 100%);
+    }
+    .h-theme-5 {
+      background: radial-gradient(circle at 80% 20%, rgba(250, 204, 21, 0.3), transparent 55%),
+                  linear-gradient(155deg, #271b0b 0%, #100b05 100%);
+    }
+    .h-theme-6 {
+      background: radial-gradient(circle at 80% 20%, rgba(251, 113, 133, 0.32), transparent 55%),
+                  linear-gradient(155deg, #290e17 0%, #100609 100%);
+    }
+
+    .h-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .h-num {
+      font-family: monospace;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.22);
+    }
+
+    .h-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .h-card-body h3 {
+      font-size: 1.65rem;
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+
+    .h-card-body p {
+      font-size: 0.94rem;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .h-card-foot {
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* ================= 3. 底部收尾衔接区 ================= */
+    .outro-section {
+      min-height: 65vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 60px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .outro-section h2 {
+      font-size: 1.9rem;
+      margin-bottom: 12px;
+    }
+
+    .outro-section p {
+      color: var(--muted);
+      max-width: 540px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部固定进度指示器 -->
+  <div class="top-hud">
+    <div class="hud-content">
+      <span>EFFECT #19 · HORIZONTAL SCROLL GALLERY</span>
+      <span>GALLERY PROGRESS: <strong id="hud-percent">0%</strong></span>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- 1. 首屏纵向引导区 -->
+  <section class="intro-section">
+    <span class="badge">SCROLL-DRIVEN · STICKY HORIZONTAL TRACK</span>
+    <h1>横向滚动画廊特效</h1>
+    <p>继续向下滑动鼠标滚轮，进入黏性锁定视口后，页面垂直滚动将自动转化为展品画廊的平滑横向移动</p>
+    <div class="scroll-hint">↓ 向下滚动开始横向浏览 ↓</div>
+  </section>
+
+  <!-- 2. 核心横向滚动黏性轨道 -->
+  <section class="horizontal-scroll-wrapper" id="h-wrapper">
+    <div class="sticky-viewport">
+      <!-- 背景巨幅逆向视差水印 -->
+      <div class="bg-watermark" id="bg-watermark">EXHIBITION GALLERY</div>
+
+      <!-- 横向滑动卡片轨道 -->
+      <div class="horizontal-track" id="h-track">
+        <!-- 展品 01 -->
+        <div class="h-card h-theme-1">
+          <div class="h-card-top">
+            <span class="h-num">01</span>
+            <span class="h-pill">STICKY VIEWPORT</span>
+          </div>
+          <div class="h-card-body">
+            <h3>黏性视口锁定机制</h3>
+            <p>外层设置 360vh 超长垂直滚动高度，内层视口设置 position: sticky; top: 0，在滚动穿越这段高度时画面牢牢锁定在屏幕中央。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>POSITION: STICKY</span>
+            <span>HEIGHT: 360VH</span>
+          </div>
+        </div>
+
+        <!-- 展品 02 -->
+        <div class="h-card h-theme-2">
+          <div class="h-card-top">
+            <span class="h-num">02</span>
+            <span class="h-pill">AXIS MAPPING</span>
+          </div>
+          <div class="h-card-body">
+            <h3>垂直向横向坐标映射</h3>
+            <p>实时计算当前垂直滚动进度百分比（0.0 → 1.0），将其乘以横向轨道总溢出宽度，通过 translate3d(-X, 0, 0) 驱动平移。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>SCROLL-Y → TRANSLATE-X</span>
+            <span>60FPS GPU</span>
+          </div>
+        </div>
+
+        <!-- 展品 03 -->
+        <div class="h-card h-theme-3">
+          <div class="h-card-top">
+            <span class="h-num">03</span>
+            <span class="h-pill">PARALLAX TEXT</span>
+          </div>
+          <div class="h-card-body">
+            <h3>背景水印差速漂移</h3>
+            <p>画廊后方的巨幅英文水印以较慢的系数同步横向移动，与前景展品卡片形成明显的层次纵深视差。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>LAYERED DEPTH</span>
+            <span>SUBTLE MOTION</span>
+          </div>
+        </div>
+
+        <!-- 展品 04 -->
+        <div class="h-card h-theme-4">
+          <div class="h-card-top">
+            <span class="h-num">04</span>
+            <span class="h-pill">LERP SMOOTHING</span>
+          </div>
+          <div class="h-card-body">
+            <h3>惯性阻尼丝滑缓动</h3>
+            <p>引入线性插值（Lerp）平滑追赶目标滚动位置，即使使用带刻度的普通机械鼠标滚轮，横向滑动依然如丝绸般顺滑。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>DAMPING: 0.12</span>
+            <span>ZERO JITTER</span>
+          </div>
+        </div>
+
+        <!-- 展品 05 -->
+        <div class="h-card h-theme-5">
+          <div class="h-card-top">
+            <span class="h-num">05</span>
+            <span class="h-pill">RESPONSIVE</span>
+          </div>
+          <div class="h-card-body">
+            <h3>动态窗口尺寸自适应</h3>
+            <p>窗口大小改变时自动重新测算轨道总宽度与可滚动距离，确保最后一张卡片停靠位置严丝合缝。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>AUTO RESIZE CALC</span>
+            <span>ALL SCREENS</span>
+          </div>
+        </div>
+
+        <!-- 展品 06 -->
+        <div class="h-card h-theme-6">
+          <div class="h-card-top">
+            <span class="h-num">06</span>
+            <span class="h-pill">SEAMLESS EXIT</span>
+          </div>
+          <div class="h-card-body">
+            <h3>平滑释放回归纵向流</h3>
+            <p>当浏览完最后一张展品卡片后，继续向下滚动将自然解除黏性锁定，无缝衔接回下方的常规垂直页面内容。</p>
+          </div>
+          <div class="h-card-foot">
+            <span>NATURAL FLOW</span>
+            <span>END OF GALLERY →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 底部收尾衔接区 -->
+  <section class="outro-section">
+    <h2>已抵达横向画廊终点 ✨</h2>
+    <p>向上滑动滚轮可随时倒退回看任意展品卡片，这种结构非常适合用于产品时间轴、作品集精选长廊和品牌故事展示。</p>
+  </section>
+
+  <script>
+    const wrapper = document.getElementById('h-wrapper');
+    const track = document.getElementById('h-track');
+    const watermark = document.getElementById('bg-watermark');
+    const hudPercent = document.getElementById('hud-percent');
+    const progressFill = document.getElementById('progress-fill');
+
+    let targetX = 0;
+    let currentX = 0;
+    let maxScrollX = 0;
+
+    // 1. 计算横向轨道最大可平移距离
+    function updateMetrics() {
+      maxScrollX = Math.max(0, track.scrollWidth - window.innerWidth);
+    }
+    updateMetrics();
+    window.addEventListener('resize', updateMetrics);
+
+    // 2. 监听页面垂直滚动，计算当前在横向轨道区间的进度 (0 ~ 1)
+    function onScroll() {
+      const rect = wrapper.getBoundingClientRect();
+      const scrollableDistance = wrapper.offsetHeight - window.innerHeight;
+      if (scrollableDistance <= 0) return;
+
+      // rect.top 从 0 变为 -scrollableDistance
+      const scrolled = -rect.top;
+      const progress = Math.max(0, Math.min(1, scrolled / scrollableDistance));
+
+      targetX = -progress * maxScrollX;
+
+      // 更新顶部进度条与百分比数字
+      const pct = Math.round(progress * 100);
+      hudPercent.textContent = `${pct}%`;
+      progressFill.style.width = `${pct}%`;
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // 3. 60FPS 线性插值动画循环（消除鼠标滚轮刻度跳跃感，实现丝滑惯性横移）
+    function animateHorizontal() {
+      currentX += (targetX - currentX) * 0.12;
+
+      track.style.transform = `translate3d(${currentX}px, 0, 0)`;
+      // 背景水印以 0.25 倍速缓慢横向漂移，产生景深对比
+      watermark.style.transform = `translate3d(${currentX * 0.25}px, -50%, 0)`;
+
+      requestAnimationFrame(animateHorizontal);
+    }
+    animateHorizontal();
+  </script>
+</body>
+</html>

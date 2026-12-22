@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>悬停穿透 / 透视特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #131722;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 三列展示网格 */
+    .reveal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .reveal-card {
+      position: relative;
+      height: 360px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      user-select: none;
+      background: #0d1018;
+    }
+
+    /* ================= 1. X光半透明穿透卡片 ================= */
+    .xray-under {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 30% 20%, rgba(56, 189, 248, 0.25), transparent 60%),
+                  linear-gradient(160deg, #0c192c 0%, #090d16 100%);
+    }
+
+    .xray-grid-lines {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }
+
+    .xray-cover {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #141926;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 0.45s ease;
+      z-index: 2;
+    }
+
+    /* 悬停时外壳变为半透明磨砂玻璃，透出底层蓝图结构 */
+    .card-xray:hover .xray-cover {
+      opacity: 0.22;
+      backdrop-filter: blur(2px);
+    }
+
+    /* ================= 2. 纸张折角掀开一角 (Peel Corner) ================= */
+    .peel-under {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(135deg, #3b0764 0%, #831843 55%, #be185d 100%);
+    }
+
+    .peel-cover {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #161b28;
+      z-index: 2;
+      /* 使用多边形裁剪右上角三角形区域 */
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+      transition: clip-path 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 悬停时右上角被掀开一个大三角 */
+    .card-peel:hover .peel-cover {
+      clip-path: polygon(0 0, calc(100% - 135px) 0, 100% 135px, 100% 100%, 0 100%);
+    }
+
+    /* 折角翻起后的纸张背面三角阴影与高光 */
+    .peel-flap {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(225deg, transparent 50%, rgba(255, 255, 255, 0.92) 50%, #cbd5e1 100%);
+      box-shadow: -6px 8px 18px rgba(0, 0, 0, 0.55);
+      border-bottom-left-radius: 12px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-peel:hover .peel-flap {
+      width: 135px;
+      height: 135px;
+    }
+
+    /* ================= 3. 圆形虹膜扩散透视 (Iris Reveal) ================= */
+    .iris-under {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(135deg, #064e3b 0%, #0f766e 50%, #0284c7 100%);
+    }
+
+    .iris-cover {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #141824;
+      z-index: 2;
+      /* 悬停时表层逐渐向边缘收缩消失，露出底层画面 */
+      clip-path: circle(150% at var(--ix, 50%) var(--iy, 50%));
+      transition: clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-iris:hover .iris-cover {
+      clip-path: circle(0% at var(--ix, 50%) var(--iy, 50%));
+    }
+
+    /* ================= 卡片内部通用排版元素 ================= */
+    .tag-pill {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+    }
+
+    .card-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .card-desc {
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .under-highlight {
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .under-sub {
+      font-size: 0.88rem;
+      color: rgba(255, 255, 255, 0.82);
+      line-height: 1.5;
+    }
+
+    .secret-code {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fde047;
+      align-self: flex-start;
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #14 · HOVER REVEAL & X-RAY</span>
+      <h1>悬停穿透与透视揭秘特效</h1>
+      <p>将鼠标依次移入下方三张卡片，体验半透明 X 光透视、右上角折纸掀开以及光标落点扩散揭幕</p>
+    </header>
+
+    <!-- 三种透视特效对比展示网格 -->
+    <div class="reveal-grid">
+      <!-- 1. X光半透明穿透卡片 -->
+      <div class="reveal-card card-xray">
+        <!-- 底层蓝图结构 -->
+        <div class="xray-under">
+          <div class="xray-grid-lines"></div>
+          <span class="secret-code">BLUEPRINT // CORE ARCHITECTURE</span>
+          <div>
+            <div class="under-highlight">底层系统蓝图已显形</div>
+            <p class="under-sub">外壳透明度平滑降至 22%，让用户在不离开当前视口的情况下直接透视内部网格与核心参数。</p>
+          </div>
+          <span class="secret-code">OPACITY: 0.22 · X-RAY MODE</span>
+        </div>
+
+        <!-- 表层外壳 -->
+        <div class="xray-cover">
+          <span class="tag-pill">01 / X-RAY OPACITY</span>
+          <div>
+            <h3 class="card-title">半透明 X 光透视</h3>
+            <p class="card-desc">鼠标悬停时，表层深色面板变为半透明磨砂状态，隐约透出隐藏在背后的蓝图网格与文字。</p>
+          </div>
+          <span class="tag-pill">HOVER TO X-RAY →</span>
+        </div>
+      </div>
+
+      <!-- 2. 纸张折角掀开一角 -->
+      <div class="reveal-card card-peel">
+        <!-- 底层彩蛋 -->
+        <div class="peel-under">
+          <span class="secret-code" style="align-self: flex-end;">SURPRISE ✨</span>
+          <div>
+            <div class="under-highlight">掀开一角的隐藏彩蛋</div>
+            <p class="under-sub">常用于优惠券密码、稀有徽章或折叠提示，右上角三角折叠阴影带来真实的纸张物理层次感。</p>
+          </div>
+          <span class="secret-code">CLIP-PATH POLYGON CURL</span>
+        </div>
+
+        <!-- 折叠翻起的纸张背面三角 -->
+        <div class="peel-flap"></div>
+
+        <!-- 表层外壳 -->
+        <div class="peel-cover">
+          <span class="tag-pill" style="color: var(--pink);">02 / PEEL CORNER</span>
+          <div>
+            <h3 class="card-title">纸张折角掀开一角</h3>
+            <p class="card-desc">悬停时卡片右上角像贴纸一样被轻轻掀开，露出底层隐藏的鲜艳配色与秘密标签。</p>
+          </div>
+          <span class="tag-pill" style="color: var(--pink);">HOVER TO PEEL →</span>
+        </div>
+      </div>
+
+      <!-- 3. 光标落点圆形虹膜扩散透视 -->
+      <div class="reveal-card card-iris" id="iris-card">
+        <!-- 底层完全揭示画面 -->
+        <div class="iris-under">
+          <span class="secret-code">IRIS REVEAL // 100%</span>
+          <div>
+            <div class="under-highlight">双向动态落点揭幕</div>
+            <p class="under-sub">记录鼠标移入和移出卡片边缘的精确坐标，遮罩圆心始终从指针所在位置扩散或闭合。</p>
+          </div>
+          <span class="secret-code">DYNAMIC ORIGIN · CLIP CIRCLE</span>
+        </div>
+
+        <!-- 表层外壳 -->
+        <div class="iris-cover">
+          <span class="tag-pill" style="color: #34d399;">03 / IRIS PORTAL</span>
+          <div>
+            <h3 class="card-title">光标落点虹膜扩散</h3>
+            <p class="card-desc">无论鼠标从哪个方向进入卡片，表层都会从指针落点处向四周平滑收缩消失，露出底层全景。</p>
+          </div>
+          <span class="tag-pill" style="color: #34d399;">HOVER FROM ANY EDGE →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部原理摘要 -->
+    <div class="info-bar">
+      <span><strong>实现核心：</strong> 双层绝对定位叠放 + CSS clip-path / opacity 过渡</span>
+      <span><strong>交互细节：</strong> 卡片 03 动态捕捉 mouseenter / mouseleave 边缘坐标作为圆心</span>
+    </div>
+  </div>
+
+  <script>
+    // 为第 3 张卡片动态计算鼠标进入与离开时的精确边缘坐标
+    const irisCard = document.getElementById('iris-card');
+
+    function updateIrisOrigin(e) {
+      const rect = irisCard.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      irisCard.style.setProperty('--ix', `${x}px`);
+      irisCard.style.setProperty('--iy', `${y}px`);
+    }
+
+    irisCard.addEventListener('mouseenter', updateIrisOrigin);
+    irisCard.addEventListener('mouseleave', updateIrisOrigin);
+  </script>
+</body>
+</html>

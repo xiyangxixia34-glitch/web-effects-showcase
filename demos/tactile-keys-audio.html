@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拟物按键、网页音效与火柴人互动 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #141824;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 980px; width: 100%; }
+    header { text-align: center; margin-bottom: 18px; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 1.85rem; margin-bottom: 6px; }
+    header p { color: var(--muted); font-size: 0.9rem; }
+
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .sound-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .sound-btn:hover { border-color: var(--accent); }
+    .sound-btn.active { background: var(--accent); color: #0b0d13; border-color: var(--accent); }
+
+    .stickman-arena {
+      position: relative;
+      width: 100%;
+      height: 190px;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 35%, #161d30 0%, #0d1018 100%);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 0 24px rgba(56, 189, 248, 0.06);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    #stickman-canvas { width: 100%; height: 100%; display: block; }
+
+    .arena-hud {
+      position: absolute;
+      top: 12px; left: 18px; right: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .arena-hud strong { color: var(--accent); }
+
+    .hardware-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 820px) { .hardware-grid { grid-template-columns: 1fr; } }
+
+    .deck-box {
+      background: linear-gradient(160deg, #181d2c 0%, #10131e 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 42px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .deck-label {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .kb-cluster { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .kb-row { display: flex; gap: 12px; align-items: center; }
+
+    .mech-key {
+      width: 66px; height: 60px;
+      border-radius: 12px; border: none;
+      background: linear-gradient(180deg, #2b3245 0%, #1e2433 100%);
+      color: #f8fafc;
+      font-family: monospace; font-size: 15px; font-weight: 800;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 6px 0 #111520, 0 10px 18px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .mech-key small { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+    .mech-key.key-esc {
+      background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+      box-shadow: 0 6px 0 #881337, 0 10px 18px rgba(244, 63, 94, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    }
+
+    .mech-key.key-space {
+      width: 222px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #06101c;
+      box-shadow: 0 6px 0 #075985, 0 10px 18px rgba(56, 189, 248, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+    }
+
+    .mech-key:active, .mech-key.is-pressed { transform: translateY(5px); box-shadow: 0 1px 0 #111520, 0 3px 6px rgba(0, 0, 0, 0.5); }
+    .mech-key.key-esc:active, .mech-key.key-esc.is-pressed { box-shadow: 0 1px 0 #881337, 0 3px 8px rgba(244, 63, 94, 0.4); }
+    .mech-key.key-space:active, .mech-key.key-space.is-pressed { box-shadow: 0 1px 0 #075985, 0 3px 8px rgba(56, 189, 248, 0.4); }
+
+    .handheld-area { width: 100%; display: flex; align-items: center; justify-content: space-around; gap: 18px; padding: 6px 0; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 3px; }
+
+    .dpad-btn {
+      background: #272c3d; border: none; border-radius: 8px;
+      color: #cbd5e1; font-size: 13px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 5px 0 #11141d, 0 8px 14px rgba(0, 0, 0, 0.5);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .dpad-btn:active, .dpad-btn.is-pressed { transform: translateY(4px); box-shadow: 0 1px 0 #11141d; }
+    .dpad-center { background: #1d212e; border-radius: 6px; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6); }
+
+    .ab-group { display: flex; gap: 14px; transform: rotate(-22deg); }
+
+    .retro-round-btn {
+      width: 54px; height: 54px; border-radius: 50%; border: none;
+      background: radial-gradient(circle at 35% 30%, #fb7185, #be123c);
+      color: #ffffff; font-family: monospace; font-size: 17px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 6px 0 #881337, 0 10px 18px rgba(0, 0, 0, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .retro-round-btn:active, .retro-round-btn.is-pressed { transform: translateY(5px); box-shadow: 0 1px 0 #881337, 0 3px 6px rgba(0, 0, 0, 0.5); }
+
+    .rocker-wrap {
+      display: flex; align-items: center; gap: 14px;
+      background: #0d1018; padding: 8px 16px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .rocker-switch {
+      width: 68px; height: 32px; border-radius: 999px;
+      background: #1e2436; border: 2px solid #090b10;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.8);
+      position: relative; cursor: pointer; transition: background-color 0.25s ease;
+    }
+
+    .rocker-switch.is-on { background: #10b981; }
+
+    .rocker-knob {
+      position: absolute; top: 2px; left: 3px; width: 24px; height: 24px;
+      border-radius: 50%; background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .rocker-switch.is-on .rocker-knob { transform: translateX(34px); }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #33 · TACTILE KEYS, WEB AUDIO & STICKMAN</span>
+      <h1>拟物按键、网页音效与火柴人操控</h1>
+      <p>按住下方虚拟键盘/掌机按钮或敲击电脑键盘，操控上方舞台中的火柴人奔跑、跳跃、出拳与飞踢</p>
+    </header>
+
+    <div class="switcher">
+      <button class="sound-btn active" data-sound="clicky">1. 清脆段落青轴 (Clicky)</button>
+      <button class="sound-btn" data-sound="thock">2. 沉稳麻将音红轴 (Thock)</button>
+      <button class="sound-btn" data-sound="retro">3. 8-Bit 复古掌机音效 (Retro)</button>
+    </div>
+
+    <div class="stickman-arena">
+      <div class="arena-hud">
+        <span>ACTION: <strong id="action-hud">IDLE</strong></span>
+        <span>A/D: 移动 · W/SPACE: 跳跃 · S: 下蹲 · Z/B: 出拳 · X/A: 飞踢 · R: 后空翻</span>
+      </div>
+      <canvas id="stickman-canvas"></canvas>
+    </div>
+
+    <div class="hardware-grid">
+      <section class="deck-box">
+        <div class="deck-label">
+          <span>CUSTOM MECHANICAL KEYPAD</span>
+          <span id="last-key-hud">KEY: READY</span>
+        </div>
+
+        <div class="kb-cluster">
+          <div class="kb-row">
+            <button class="mech-key key-esc" data-code="Escape">ESC<small>RESET</small></button>
+            <button class="mech-key" data-code="KeyW">W<small>JUMP</small></button>
+            <button class="mech-key" data-code="KeyR">R<small>FLIP</small></button>
+          </div>
+
+          <div class="kb-row">
+            <button class="mech-key" data-code="KeyA">A<small>LEFT</small></button>
+            <button class="mech-key" data-code="KeyS">S<small>CROUCH</small></button>
+            <button class="mech-key" data-code="KeyD">D<small>RIGHT</small></button>
+          </div>
+
+          <div class="kb-row">
+            <button class="mech-key key-space" data-code="Space">SPACEBAR · JUMP</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="deck-box">
+        <div class="deck-label">
+          <span>HANDHELD CONTROLLER & TOGGLE</span>
+          <span>Z = B · X = A</span>
+        </div>
+
+        <div class="handheld-area">
+          <div class="dpad">
+            <div></div>
+            <button class="dpad-btn" data-code="ArrowUp">▲</button>
+            <div></div>
+            <button class="dpad-btn" data-code="ArrowLeft">◀</button>
+            <div class="dpad-center"></div>
+            <button class="dpad-btn" data-code="ArrowRight">▶</button>
+            <div></div>
+            <button class="dpad-btn" data-code="ArrowDown">▼</button>
+            <div></div>
+          </div>
+
+          <div class="ab-group">
+            <button class="retro-round-btn" data-code="KeyZ">B</button>
+            <button class="retro-round-btn" data-code="KeyX">A</button>
+          </div>
+        </div>
+
+        <div class="rocker-wrap">
+          <span style="font-family: monospace; font-size: 11px; color: var(--muted);">NEON GLOW</span>
+          <div class="rocker-switch is-on" id="power-switch" role="switch" aria-checked="true">
+            <div class="rocker-knob"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let currentProfile = 'clicky';
+    const lastKeyHud = document.getElementById('last-key-hud');
+    const actionHud = document.getElementById('action-hud');
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function triggerNoiseBurst(ctx, now, duration, filterFreq, gainVal) {
+      const bufferSize = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreq, now);
+      filter.Q.setValueAtTime(1.8, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+    }
+
+    function playKeySound(isSpace = false, isRelease = false) {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const pitchShift = isSpace ? 0.72 : (0.95 + Math.random() * 0.1);
+
+      if (currentProfile === 'clicky') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = isRelease ? 1450 : 1850;
+        osc.frequency.setValueAtTime(baseFreq * pitchShift, now);
+        osc.frequency.exponentialRampToValueAtTime(320 * pitchShift, now + 0.032);
+        gain.gain.setValueAtTime(isRelease ? 0.12 : 0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+        triggerNoiseBurst(ctx, now, 0.025, 3200 * pitchShift, isRelease ? 0.14 : 0.26);
+      } else if (currentProfile === 'thock') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const baseFreq = isRelease ? 220 : 280;
+        osc.frequency.setValueAtTime(baseFreq * pitchShift, now);
+        osc.frequency.exponentialRampToValueAtTime(75 * pitchShift, now + 0.065);
+        gain.gain.setValueAtTime(isRelease ? 0.18 : 0.34, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+        triggerNoiseBurst(ctx, now, 0.04, 950 * pitchShift, isRelease ? 0.12 : 0.24);
+      } else if (currentProfile === 'retro') {
+        if (isRelease) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        const startF = isSpace ? 330 : 520 * pitchShift;
+        osc.frequency.setValueAtTime(startF, now);
+        osc.frequency.exponentialRampToValueAtTime(startF * 1.45, now + 0.065);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+    }
+
+    function playSwitchSnap(isOn) {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isOn ? 680 : 480, now);
+      osc.frequency.exponentialRampToValueAtTime(isOn ? 1120 : 260, now + 0.045);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+    // ================= 2. 可操控火柴人骨骼物理与动作引擎 =================
+    const sCanvas = document.getElementById('stickman-canvas');
+    const sCtx = sCanvas.getContext('2d');
+    let arenaW = 0;
+    let arenaH = 0;
+    let neonGlow = true;
+
+    function resizeArena() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = sCanvas.parentElement.getBoundingClientRect();
+      arenaW = rect.width;
+      arenaH = rect.height;
+      sCanvas.width = arenaW * dpr;
+      sCanvas.height = arenaH * dpr;
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeArena();
+    window.addEventListener('resize', resizeArena);
+
+    const heldInputs = new Set();
+    const stickman = {
+      x: 450,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      dir: 1,
+      onGround: true,
+      walkPhase: 0,
+      idlePhase: 0,
+      punchTimer: 0,
+      kickTimer: 0,
+      flipAngle: 0,
+      isFlipping: false,
+      crouching: false,
+      sparks: []
+    };
+
+    function spawnSparks(x, y, color) {
+      for (let i = 0; i < 8; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2 + Math.random() * 4;
+        stickman.sparks.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function triggerStickmanAction(code) {
+      const floorY = arenaH - 28;
+      if (code === 'Escape') {
+        stickman.x = arenaW * 0.5;
+        stickman.y = floorY;
+        stickman.vx = 0;
+        stickman.vy = 0;
+        stickman.flipAngle = 0;
+        stickman.isFlipping = false;
+        spawnSparks(stickman.x, stickman.y - 35, '#f43f5e');
+      } else if ((code === 'KeyW' || code === 'ArrowUp' || code === 'Space') && stickman.onGround) {
+        stickman.vy = -10.8;
+        stickman.onGround = false;
+        spawnSparks(stickman.x, floorY, '#38bdf8');
+      } else if (code === 'KeyR' && !stickman.isFlipping) {
+        if (stickman.onGround) {
+          stickman.vy = -11.5;
+          stickman.onGround = false;
+        }
+        stickman.isFlipping = true;
+        stickman.flipAngle = 0;
+      } else if (code === 'KeyZ') {
+        stickman.punchTimer = 14;
+        spawnSparks(stickman.x + stickman.dir * 34, stickman.y - 44, '#facc15');
+      } else if (code === 'KeyX') {
+        stickman.kickTimer = 16;
+        spawnSparks(stickman.x + stickman.dir * 38, stickman.y - 26, '#f472b6');
+      }
+    }
+
+    function updateAndDrawStickman() {
+      const floorY = arenaH - 28;
+      if (stickman.y === 0) {
+        stickman.x = arenaW * 0.5;
+        stickman.y = floorY;
+      }
+
+      const moveLeft = heldInputs.has('KeyA') || heldInputs.has('ArrowLeft');
+      const moveRight = heldInputs.has('KeyD') || heldInputs.has('ArrowRight');
+      stickman.crouching = (heldInputs.has('KeyS') || heldInputs.has('ArrowDown')) && stickman.onGround;
+
+      const maxSpeed = stickman.crouching ? 2.2 : 5.2;
+      if (moveLeft && !moveRight) {
+        stickman.vx += (-maxSpeed - stickman.vx) * 0.25;
+        stickman.dir = -1;
+      } else if (moveRight && !moveLeft) {
+        stickman.vx += (maxSpeed - stickman.vx) * 0.25;
+        stickman.dir = 1;
+      } else {
+        stickman.vx *= 0.78;
+        if (Math.abs(stickman.vx) < 0.1) stickman.vx = 0;
+      }
+
+      stickman.vy += 0.58;
+      stickman.x += stickman.vx;
+      stickman.y += stickman.vy;
+
+      if (stickman.y >= floorY) {
+        stickman.y = floorY;
+        stickman.vy = 0;
+        stickman.onGround = true;
+      }
+
+      stickman.x = Math.max(36, Math.min(arenaW - 36, stickman.x));
+
+      if (stickman.isFlipping) {
+        stickman.flipAngle -= stickman.dir * 0.34;
+        if (Math.abs(stickman.flipAngle) >= Math.PI * 2) {
+          stickman.flipAngle = 0;
+          stickman.isFlipping = false;
+        }
+      }
+
+      if (stickman.punchTimer > 0) stickman.punchTimer--;
+      if (stickman.kickTimer > 0) stickman.kickTimer--;
+
+      stickman.idlePhase += 0.08;
+      if (Math.abs(stickman.vx) > 0.4 && stickman.onGround) {
+        stickman.walkPhase += Math.abs(stickman.vx) * 0.065;
+      } else {
+        stickman.walkPhase = 0;
+      }
+
+      let status = 'IDLE';
+      if (stickman.isFlipping) status = 'BACKFLIP!';
+      else if (stickman.kickTimer > 0) status = 'FLYING KICK!';
+      else if (stickman.punchTimer > 0) status = 'POWER PUNCH!';
+      else if (!stickman.onGround) status = 'JUMPING';
+      else if (stickman.crouching) status = 'CROUCHING';
+      else if (Math.abs(stickman.vx) > 0.5) status = 'RUNNING';
+      actionHud.textContent = status;
+      sCtx.clearRect(0, 0, arenaW, arenaH);
+
+      sCtx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+      sCtx.lineWidth = 2;
+      sCtx.beginPath();
+      sCtx.moveTo(20, floorY);
+      sCtx.lineTo(arenaW - 20, floorY);
+      sCtx.stroke();
+
+      const heightRatio = Math.max(0.3, 1 - (floorY - stickman.y) / 140);
+      sCtx.fillStyle = `rgba(0, 0, 0, ${0.45 * heightRatio})`;
+      sCtx.beginPath();
+      sCtx.ellipse(stickman.x, floorY + 3, 18 * heightRatio, 4 * heightRatio, 0, 0, Math.PI * 2);
+      sCtx.fill();
+
+      for (let i = stickman.sparks.length - 1; i >= 0; i--) {
+        const sp = stickman.sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.life -= 0.06;
+        if (sp.life <= 0) {
+          stickman.sparks.splice(i, 1);
+          continue;
+        }
+        sCtx.fillStyle = sp.color;
+        sCtx.globalAlpha = sp.life;
+        sCtx.beginPath();
+        sCtx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2);
+        sCtx.fill();
+      }
+      sCtx.globalAlpha = 1;
+
+      sCtx.save();
+      const hipOffsetY = stickman.crouching ? 16 : 26;
+      sCtx.translate(stickman.x, stickman.y - hipOffsetY);
+      if (stickman.isFlipping) sCtx.rotate(stickman.flipAngle);
+
+      const d = stickman.dir;
+      const breath = Math.sin(stickman.idlePhase) * 1.5;
+      const torsoLen = stickman.crouching ? 18 : 24;
+      const lean = stickman.vx * 1.4;
+
+      const hip = { x: 0, y: 0 };
+      const shoulder = { x: lean, y: -torsoLen + breath };
+      const head = { x: lean + d * 2, y: -torsoLen - 12 + breath };
+
+      let lFoot, rFoot;
+      if (!stickman.onGround) {
+        lFoot = { x: -10 * d, y: 18 };
+        rFoot = { x: 12 * d, y: 14 };
+      } else if (stickman.crouching) {
+        lFoot = { x: -11, y: hipOffsetY };
+        rFoot = { x: 11, y: hipOffsetY };
+      } else if (Math.abs(stickman.vx) > 0.4) {
+        const swing = Math.sin(stickman.walkPhase) * 14;
+        lFoot = { x: swing, y: hipOffsetY - Math.max(0, -Math.cos(stickman.walkPhase) * 6) };
+        rFoot = { x: -swing, y: hipOffsetY - Math.max(0, Math.cos(stickman.walkPhase) * 6) };
+      } else {
+        lFoot = { x: -8, y: hipOffsetY };
+        rFoot = { x: 8, y: hipOffsetY };
+      }
+
+      if (stickman.kickTimer > 0) rFoot = { x: d * 34, y: -6 };
+
+      let lHand, rHand;
+      if (stickman.punchTimer > 0) {
+        lHand = { x: -d * 8, y: shoulder.y + 8 };
+        rHand = { x: d * 32, y: shoulder.y - 2 };
+      } else if (Math.abs(stickman.vx) > 0.4 && stickman.onGround) {
+        const armSwing = Math.sin(stickman.walkPhase) * 13;
+        lHand = { x: shoulder.x - armSwing, y: shoulder.y + 15 };
+        rHand = { x: shoulder.x + armSwing, y: shoulder.y + 15 };
+      } else {
+        lHand = { x: shoulder.x - 10, y: shoulder.y + 15 - breath };
+        rHand = { x: shoulder.x + 10, y: shoulder.y + 15 - breath };
+      }
+
+      sCtx.strokeStyle = '#ffffff';
+      sCtx.lineWidth = 3.5;
+      sCtx.lineCap = 'round';
+      sCtx.lineJoin = 'round';
+      if (neonGlow) {
+        sCtx.shadowColor = stickman.kickTimer > 0 ? '#f472b6' : (stickman.punchTimer > 0 ? '#facc15' : '#38bdf8');
+        sCtx.shadowBlur = 12;
+      }
+
+      sCtx.beginPath();
+      sCtx.moveTo(hip.x, hip.y);
+      sCtx.lineTo(shoulder.x, shoulder.y);
+      sCtx.moveTo(hip.x, hip.y);
+      sCtx.lineTo(lFoot.x, lFoot.y);
+      sCtx.moveTo(hip.x, hip.y);
+      sCtx.lineTo(rFoot.x, rFoot.y);
+      sCtx.moveTo(shoulder.x, shoulder.y);
+      sCtx.lineTo(lHand.x, lHand.y);
+      sCtx.moveTo(shoulder.x, shoulder.y);
+      sCtx.lineTo(rHand.x, rHand.y);
+      sCtx.stroke();
+
+      sCtx.fillStyle = '#0d1018';
+      sCtx.beginPath();
+      sCtx.arc(head.x, head.y, 8.5, 0, Math.PI * 2);
+      sCtx.fill();
+      sCtx.stroke();
+
+      sCtx.fillStyle = '#38bdf8';
+      sCtx.beginPath();
+      sCtx.arc(head.x + d * 3.5, head.y - 1, 2, 0, Math.PI * 2);
+      sCtx.fill();
+
+      sCtx.restore();
+      requestAnimationFrame(updateAndDrawStickman);
+    }
+
+    requestAnimationFrame(updateAndDrawStickman);
+
+    // ================= 3. 虚拟按键与物理键盘双向绑定 =================
+    const keyMap = new Map();
+    document.querySelectorAll('[data-code]').forEach((btn) => {
+      const code = btn.getAttribute('data-code');
+      keyMap.set(code, btn);
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        btn.classList.add('is-pressed');
+        heldInputs.add(code);
+        lastKeyHud.textContent = `KEY: ${code}`;
+        playKeySound(code === 'Space', false);
+        triggerStickmanAction(code);
+      });
+
+      const releaseBtn = () => {
+        if (!btn.classList.contains('is-pressed')) return;
+        btn.classList.remove('is-pressed');
+        heldInputs.delete(code);
+        playKeySound(code === 'Space', true);
+      };
+
+      btn.addEventListener('pointerup', releaseBtn);
+      btn.addEventListener('pointerleave', releaseBtn);
+      btn.addEventListener('pointercancel', releaseBtn);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const targetBtn = keyMap.get(e.code);
+      if (targetBtn) {
+        e.preventDefault();
+        heldInputs.add(e.code);
+        if (!e.repeat) {
+          targetBtn.classList.add('is-pressed');
+          lastKeyHud.textContent = `KEY: ${e.code}`;
+          playKeySound(e.code === 'Space', false);
+          triggerStickmanAction(e.code);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const targetBtn = keyMap.get(e.code);
+      if (targetBtn) {
+        targetBtn.classList.remove('is-pressed');
+        heldInputs.delete(e.code);
+        playKeySound(e.code === 'Space', true);
+      }
+    });
+
+    const powerSwitch = document.getElementById('power-switch');
+    powerSwitch.addEventListener('click', () => {
+      neonGlow = powerSwitch.classList.toggle('is-on');
+      powerSwitch.setAttribute('aria-checked', String(neonGlow));
+      lastKeyHud.textContent = `GLOW: ${neonGlow ? 'ON' : 'OFF'}`;
+      playSwitchSnap(neonGlow);
+    });
+
+    const soundBtns = document.querySelectorAll('.sound-btn');
+    soundBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentProfile = btn.getAttribute('data-sound');
+        playKeySound(false, false);
+      });
+    });
+  </script>
+</body>
+</html>

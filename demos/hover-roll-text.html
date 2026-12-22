@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>悬停上下翻滚文字特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --card: #131722;
+      --border: #252c3d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.14);
+      color: var(--pink);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(244, 114, 182, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 翻滚模式切换栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0a0c10;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    /* ================= 作品集大型导航翻滚展示舞台 ================= */
+    .nav-stage {
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 40px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding-bottom: 16px;
+    }
+
+    .nav-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .nav-index {
+      font-family: monospace;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* 翻滚链接核心视窗 */
+    .roll-link {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      text-decoration: none;
+      font-size: clamp(1.8rem, 4.2vw, 3.1rem);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: 1px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* --- 模式 1：整体平滑上下滑入 --- */
+    .mode-classic .roll-track {
+      display: block;
+      transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .mode-classic .roll-top {
+      display: block;
+      color: var(--text);
+    }
+
+    .mode-classic .roll-bottom {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      display: block;
+      white-space: nowrap;
+      color: var(--accent);
+      font-style: italic;
+      font-family: Georgia, "Times New Roman", "PingFang SC", "Microsoft YaHei", serif;
+    }
+
+    /* 专属告白行使用粉红高亮 */
+    .mode-classic .roll-link.love-line .roll-bottom {
+      color: var(--pink);
+      font-style: normal;
+    }
+
+    .mode-classic .roll-link:hover .roll-track {
+      transform: translateY(-100%);
+    }
+
+    /* --- 模式 2：逐字波浪阶梯翻滚 --- */
+    .mode-stagger .roll-char-wrap {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: top;
+    }
+
+    .mode-stagger .char-top,
+    .mode-stagger .char-bottom {
+      display: inline-block;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      transition-delay: calc(var(--i) * 0.03s);
+    }
+
+    .mode-stagger .char-top {
+      color: var(--text);
+    }
+
+    .mode-stagger .char-bottom {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      color: var(--gold);
+      font-style: italic;
+    }
+
+    .mode-stagger .roll-link.love-line .char-bottom {
+      color: var(--pink);
+      font-style: normal;
+    }
+
+    .mode-stagger .roll-link:hover .char-top,
+    .mode-stagger .roll-link:hover .char-bottom {
+      transform: translateY(-100%);
+    }
+
+    /* --- 模式 3：3D 立方体滚筒翻转 --- */
+    .mode-cube .roll-link {
+      overflow: visible;
+      perspective: 700px;
+    }
+
+    .mode-cube .cube-box {
+      position: relative;
+      display: block;
+      transform-style: preserve-3d;
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mode-cube .cube-front {
+      display: block;
+      color: var(--text);
+      backface-visibility: hidden;
+      transform: rotateX(0deg) translateZ(24px);
+    }
+
+    .mode-cube .cube-bottom {
+      position: absolute;
+      inset: 0;
+      display: block;
+      white-space: nowrap;
+      color: var(--pink);
+      backface-visibility: hidden;
+      transform: rotateX(-90deg) translateZ(24px);
+    }
+
+    .mode-cube .roll-link:hover .cube-box {
+      transform: rotateX(90deg);
+    }
+
+    /* ================= 胶囊按钮内嵌翻滚演示 ================= */
+    .pill-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .roll-pill-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 30px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0a0c10;
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: none;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .roll-pill-btn .pill-inner {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      line-height: 1.2;
+    }
+
+    .roll-pill-btn .p-top,
+    .roll-pill-btn .p-bot {
+      display: block;
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .roll-pill-btn .p-bot {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: 100%;
+    }
+
+    .roll-pill-btn:hover .p-top,
+    .roll-pill-btn:hover .p-bot {
+      transform: translateY(-100%);
+    }
+
+    /* 底部静态原理卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #12 · HOVER ROLLING TYPOGRAPHY</span>
+      <h1>悬停上下翻滚文字特效</h1>
+      <p>将鼠标悬停在第一行“惜蕊，你好呀！”上，观察向上翻页变为“我喜欢你！”的效果</p>
+    </header>
+
+    <!-- 3 种翻滚形式切换器 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-mode="mode-classic">1. 整体平滑翻滚</button>
+      <button class="mode-btn" data-mode="mode-stagger">2. 逐字波浪阶梯翻滚</button>
+      <button class="mode-btn" data-mode="mode-cube">3. 3D 机械滚筒翻转</button>
+    </div>
+
+    <!-- 作品集大型导航翻滚舞台 -->
+    <div class="nav-stage mode-classic" id="nav-stage">
+      <!-- 第一行：专属替换文案 -->
+      <div class="nav-row">
+        <a href="javascript:void(0)" class="roll-link love-line" data-text="惜蕊，你好呀！" data-hover="我喜欢你！">惜蕊，你好呀！</a>
+        <span class="nav-index">01 / SECRET MESSAGE</span>
+      </div>
+
+      <div class="nav-row">
+        <a href="javascript:void(0)" class="roll-link" data-text="INTERACTIVE LAB" data-hover="INTERACTIVE LAB">INTERACTIVE LAB</a>
+        <span class="nav-index">02 / EXPERIMENTS</span>
+      </div>
+
+      <div class="nav-row">
+        <a href="javascript:void(0)" class="roll-link" data-text="ABOUT & STUDIO" data-hover="ABOUT & STUDIO">ABOUT & STUDIO</a>
+        <span class="nav-index">03 / PROFILE</span>
+      </div>
+
+      <div class="nav-row">
+        <a href="javascript:void(0)" class="roll-link" data-text="GET IN TOUCH" data-hover="GET IN TOUCH">GET IN TOUCH</a>
+        <span class="nav-index">04 / CONTACT</span>
+      </div>
+    </div>
+
+    <!-- 胶囊按钮内嵌翻滚文字演示 -->
+    <div class="pill-bar">
+      <a href="javascript:void(0)" class="roll-pill-btn">
+        <span class="pill-inner">
+          <span class="p-top">EXPLORE SHOWCASE →</span>
+          <span class="p-bot">LET'S GO! 🚀</span>
+        </span>
+      </a>
+
+      <a href="javascript:void(0)" class="roll-pill-btn" style="background: #f472b6;">
+        <span class="pill-inner">
+          <span class="p-top">COPY SOURCE CODE</span>
+          <span class="p-bot">COPIED TO CLIPBOARD ✓</span>
+        </span>
+      </a>
+    </div>
+
+    <!-- 纯静态原理说明框 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>双属性独立文案映射</h3>
+        <p>支持通过 data-text 与 data-hover 分别指定默认文字与悬停后的替换文案，字数不同也能自动对齐翻页。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>逐字索引级联延迟</h3>
+        <p>在逐字模式中，自动按最大字符长度对齐上下两行，并注入索引变量 --i 实现从左到右的波浪翻转。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>3D 空间透视正交翻转</h3>
+        <p>利用 transform-style: preserve-3d 将两行文字分别放置在立方体正面与底面，悬停时整体绕 X 轴旋转 90°。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const navStage = document.getElementById('nav-stage');
+    const rollLinks = document.querySelectorAll('.roll-link');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+
+    // 根据不同模式自动构建对应的内部 DOM 结构（支持上下两行不同文字）
+    function renderRollLinks(mode) {
+      rollLinks.forEach((link) => {
+        const topText = link.getAttribute('data-text');
+        const bottomText = link.getAttribute('data-hover') || topText;
+        link.innerHTML = '';
+
+        if (mode === 'mode-classic') {
+          const track = document.createElement('span');
+          track.className = 'roll-track';
+          track.innerHTML = `
+            <span class="roll-top">${topText}</span>
+            <span class="roll-bottom">${bottomText}</span>
+          `;
+          link.appendChild(track);
+        } else if (mode === 'mode-stagger') {
+          const topChars = Array.from(topText);
+          const botChars = Array.from(bottomText);
+          const maxLen = Math.max(topChars.length, botChars.length);
+
+          for (let idx = 0; idx < maxLen; idx++) {
+            const wrap = document.createElement('span');
+            wrap.className = 'roll-char-wrap';
+            wrap.style.setProperty('--i', idx);
+
+            const cTop = topChars[idx] === ' ' || topChars[idx] === undefined ? '\u00A0' : topChars[idx];
+            const cBot = botChars[idx] === ' ' || botChars[idx] === undefined ? '\u00A0' : botChars[idx];
+
+            wrap.innerHTML = `
+              <span class="char-top">${cTop}</span>
+              <span class="char-bottom">${cBot}</span>
+            `;
+            link.appendChild(wrap);
+          }
+        } else if (mode === 'mode-cube') {
+          const box = document.createElement('span');
+          box.className = 'cube-box';
+          box.innerHTML = `
+            <span class="cube-front">${topText}</span>
+            <span class="cube-bottom">${bottomText}</span>
+          `;
+          link.appendChild(box);
+        }
+      });
+    }
+
+    // 默认初始化模式 1
+    renderRollLinks('mode-classic');
+
+    // 切换 3 种翻滚模式
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const mode = btn.getAttribute('data-mode');
+        navStage.classList.remove('mode-classic', 'mode-stagger', 'mode-cube');
+        navStage.classList.add(mode);
+        renderRollLinks(mode);
+      });
+    });
+  </script>
+</body>
+</html>

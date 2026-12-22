@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>零延迟自定义趣味光标 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --border: #2a2f3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* 隐藏桌面端默认指针 */
+    @media (pointer: fine) {
+      html, body, a, button, [data-cursor-text] {
+        cursor: none !important;
+      }
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ================= 自定义光标容器 ================= */
+    #cursor-main,
+    #cursor-follower {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate3d(-100px, -100px, 0);
+      will-change: transform;
+    }
+
+    @media (pointer: coarse) {
+      #cursor-main, #cursor-follower {
+        display: none !important;
+      }
+    }
+
+    .cursor-shape {
+      display: none;
+    }
+
+    /* --- 模式 A：光环 + VIEW 变形 --- */
+    body.mode-ring #cursor-main .shape-dot {
+      display: block;
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      margin-left: -4px;
+      margin-top: -4px;
+      transition: opacity 0.15s ease;
+    }
+
+    body.mode-ring #cursor-follower {
+      width: 38px;
+      height: 38px;
+      margin-left: -19px;
+      margin-top: -19px;
+      border: 1.5px solid rgba(56, 189, 248, 0.85);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: #0f1115;
+      transition:
+        width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        margin 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.2s ease,
+        border-color 0.2s ease;
+    }
+
+    body.mode-ring #cursor-follower::after {
+      content: attr(data-label);
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    body.mode-ring.is-hovering #cursor-main .shape-dot {
+      opacity: 0;
+    }
+
+    body.mode-ring.is-hovering #cursor-follower {
+      width: 72px;
+      height: 72px;
+      margin-left: -36px;
+      margin-top: -36px;
+      background-color: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
+    }
+
+    body.mode-ring.is-hovering #cursor-follower::after {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* --- 模式 B：复古像素指针 --- */
+    body.mode-pixel #cursor-follower {
+      display: none;
+    }
+
+    body.mode-pixel #cursor-main .shape-pixel-arrow {
+      display: block;
+      width: 32px;
+      height: 32px;
+      filter: drop-shadow(2px 3px 0px rgba(0, 0, 0, 0.6));
+    }
+
+    body.mode-pixel.is-hovering #cursor-main .shape-pixel-arrow {
+      display: none;
+    }
+
+    body.mode-pixel.is-hovering #cursor-main .shape-pixel-hand {
+      display: block;
+      width: 32px;
+      height: 32px;
+      filter: drop-shadow(2px 3px 0px rgba(0, 0, 0, 0.6));
+    }
+
+    /* --- 模式 C：赛博战术准星 --- */
+    body.mode-crosshair #cursor-follower {
+      display: none;
+    }
+
+    body.mode-crosshair #cursor-main .shape-crosshair {
+      display: block;
+      position: relative;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      border: 1.5px dashed #f43f5e;
+      border-radius: 4px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    body.mode-crosshair #cursor-main .shape-crosshair::before {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      background:
+        linear-gradient(#f43f5e, #f43f5e) center top / 2px 6px no-repeat,
+        linear-gradient(#f43f5e, #f43f5e) center bottom / 2px 6px no-repeat,
+        linear-gradient(#f43f5e, #f43f5e) left center / 6px 2px no-repeat,
+        linear-gradient(#f43f5e, #f43f5e) right center / 6px 2px no-repeat;
+    }
+
+    body.mode-crosshair #cursor-main .shape-crosshair::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      margin: -2px 0 0 -2px;
+      background: #f43f5e;
+    }
+
+    body.mode-crosshair #cursor-main .coords-tag {
+      position: absolute;
+      left: 52px;
+      top: 0;
+      font-family: monospace;
+      font-size: 11px;
+      color: #f43f5e;
+      white-space: nowrap;
+      font-weight: bold;
+    }
+
+    body.mode-crosshair.is-hovering #cursor-main .shape-crosshair {
+      transform: rotate(45deg) scale(1.2);
+      border-style: solid;
+      border-color: #22c55e;
+    }
+
+    /* --- 模式 D：智能反色圆点 --- */
+    body.mode-blend #cursor-follower {
+      display: none;
+    }
+
+    body.mode-blend #cursor-main {
+      mix-blend-mode: difference;
+    }
+
+    body.mode-blend #cursor-main .shape-blend {
+      display: block;
+      width: 26px;
+      height: 26px;
+      margin-left: -13px;
+      margin-top: -13px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: width 0.2s ease, height 0.2s ease, margin 0.2s ease;
+    }
+
+    body.mode-blend.is-hovering #cursor-main .shape-blend {
+      width: 80px;
+      height: 80px;
+      margin-left: -40px;
+      margin-top: -40px;
+    }
+
+    /* ================= 页面布局样式 ================= */
+    .container { max-width: 900px; width: 100%; }
+    header { text-align: center; margin-bottom: 36px; }
+    .badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); color: var(--accent);
+      font-size: 12px; font-weight: 600; margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    h1 { font-size: 2rem; margin-bottom: 10px; }
+    header p { color: var(--muted); font-size: 0.95rem; }
+
+    .switcher { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+    .mode-btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 500;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .mode-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .mode-btn.active { background: var(--accent); color: #0f1115; border-color: var(--accent); font-weight: 700; }
+
+    /* 纯静态展示文本框（无悬停高亮、无点击暗示） */
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 200px;
+      user-select: none;
+    }
+    .info-box h3 { font-size: 1.2rem; margin-bottom: 8px; }
+    .info-box p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+    .card-tag { margin-top: 20px; font-size: 12px; color: var(--accent); font-family: monospace; }
+
+    /* 底部独立的真实链接测试区 */
+    .link-test-area {
+      margin-top: 32px;
+      text-align: center;
+    }
+    .test-link {
+      display: inline-block;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 8px 16px;
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.5);
+    }
+  </style>
+</head>
+<body class="mode-ring">
+
+  <!-- 主光标容器（100% 实时跟随鼠标，零延迟） -->
+  <div id="cursor-main">
+    <!-- 模式 A 内核圆点 -->
+    <div class="cursor-shape shape-dot"></div>
+
+    <!-- 模式 B 像素普通箭头（内联高清 SVG） -->
+    <svg class="cursor-shape shape-pixel-arrow" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#0f1115" d="M1 0h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2H8v1h1v2h1v2H8v-1H7v-2H6v-1H5v1H4v1H1V0z"/>
+      <path fill="#38bdf8" d="M2 2h1v1h1v1h1v1h1v1h1v1h1v1h1v1H7v1h1v2h1v1H8v-1H7v-2H6v-1H4v1H3v1H2V2z"/>
+      <path fill="#ffffff" d="M2 2h1v8H2V2z"/>
+    </svg>
+
+    <!-- 模式 B 像素悬停小手（内联高清 SVG） -->
+    <svg class="cursor-shape shape-pixel-hand" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#0f1115" d="M5 0h3v4h5v2h1v6h-1v3H4v-3H3v-3H1V6h2v1h2V0z"/>
+      <path fill="#facc15" d="M6 1h1v5h5v1h1v5h-1v2H5v-2H4V9H2V7h2v1h2V1z"/>
+      <path fill="#ffffff" d="M6 1h1v4H6V1z"/>
+    </svg>
+
+    <!-- 模式 C 战术准星 -->
+    <div class="cursor-shape shape-crosshair">
+      <span class="coords-tag" id="coords-text">X:0 Y:0</span>
+    </div>
+
+    <!-- 模式 D 智能反色圆点 -->
+    <div class="cursor-shape shape-blend"></div>
+  </div>
+
+  <!-- 跟随光环容器 -->
+  <div id="cursor-follower" data-label="VIEW"></div>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #01 · ZERO-LAG CURSOR</span>
+      <h1>零延迟自定义趣味光标</h1>
+      <p>点击上方按钮切换 4 种光标形态；下方文本框为纯静态展示，不触发点击态</p>
+    </header>
+
+    <div class="switcher">
+      <button class="mode-btn active" data-set-mode="mode-ring" data-cursor-text="SWITCH">
+        1. 跟随光环 + VIEW 变形
+      </button>
+      <button class="mode-btn" data-set-mode="mode-pixel" data-cursor-text="PIXEL">
+        2. 复古像素指针
+      </button>
+      <button class="mode-btn" data-set-mode="mode-crosshair" data-cursor-text="LOCK">
+        3. 战术坐标准星
+      </button>
+      <button class="mode-btn" data-set-mode="mode-blend" data-cursor-text="INVERT">
+        4. 智能反色圆点
+      </button>
+    </div>
+
+    <!-- 纯静态信息文本框（无边框变色、无指针变形） -->
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>纯文本说明框</h3>
+          <p>已移除链接属性与悬停高亮边框，鼠标划过此区域时保持默认指针状态，不会产生可点击的误导。</p>
+        </div>
+        <span class="card-tag">STATIC · INFO BOX</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>自定义文案触发</h3>
+          <p>只有真正带有链接或按钮语义的元素（如上方按钮和底部测试链接），才会触发光标变形与文案提示。</p>
+        </div>
+        <span class="card-tag">SEMANTIC · INTERACTION</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>零延迟实时渲染</h3>
+          <p>主指针直接绑定指针移动事件实时刷新坐标，告别粘滞拖沓感。</p>
+        </div>
+        <span class="card-tag">ZERO-LAG · REALTIME</span>
+      </div>
+    </div>
+
+    <!-- 独立的真实可点击测试链接（用于专门体验悬停变成 VIEW 的效果） -->
+    <div class="link-test-area">
+      <a href="javascript:void(0)" class="test-link" data-cursor-text="VIEW">
+        [ 悬停此处测试真实链接的 VIEW 光标变形效果 ]
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const cursorMain = document.getElementById('cursor-main');
+    const cursorFollower = document.getElementById('cursor-follower');
+    const coordsText = document.getElementById('coords-text');
+    const body = document.body;
+
+    let mouseX = -100, mouseY = -100;
+    let followerX = -100, followerY = -100;
+    let isClicking = false;
+
+    // 1. 鼠标移动瞬间直接更新主光标位置（零延迟）
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+
+      const scale = isClicking ? 0.85 : 1;
+      cursorMain.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) scale(${scale})`;
+
+      if (coordsText) {
+        coordsText.textContent = `X:${mouseX} Y:${mouseY}`;
+      }
+    }, { passive: true });
+
+    // 2. 光环外圈快速跟手
+    function animateFollower() {
+      if (body.classList.contains('mode-ring')) {
+        followerX += (mouseX - followerX) * 0.42;
+        followerY += (mouseY - followerY) * 0.42;
+        const ringScale = isClicking ? 0.88 : 1;
+        cursorFollower.style.transform = `translate3d(${followerX}px, ${followerY}px, 0) scale(${ringScale})`;
+      }
+      requestAnimationFrame(animateFollower);
+    }
+    animateFollower();
+
+    // 点击按压缩放反馈
+    window.addEventListener('mousedown', () => {
+      isClicking = true;
+      cursorMain.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) scale(0.85)`;
+    });
+    window.addEventListener('mouseup', () => {
+      isClicking = false;
+      cursorMain.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) scale(1)`;
+    });
+
+    // 鼠标移出/移入窗口时显隐
+    document.addEventListener('mouseleave', () => {
+      cursorMain.style.opacity = '0';
+      cursorFollower.style.opacity = '0';
+    });
+    document.addEventListener('mouseenter', () => {
+      cursorMain.style.opacity = '1';
+      cursorFollower.style.opacity = '1';
+    });
+
+    // 仅在真实交互元素（a、button 或带 data-cursor-text 的元素）上触发变形
+    document.addEventListener('mouseover', (e) => {
+      const target = e.target.closest('a, button, [data-cursor-text]');
+      if (target) {
+        body.classList.add('is-hovering');
+        const customLabel = target.getAttribute('data-cursor-text') || 'VIEW';
+        cursorFollower.setAttribute('data-label', customLabel);
+      }
+    });
+
+    document.addEventListener('mouseout', (e) => {
+      const target = e.target.closest('a, button, [data-cursor-text]');
+      if (target) {
+        body.classList.remove('is-hovering');
+      }
+    });
+
+    // 切换 4 种光标模式
+    const modeButtons = document.querySelectorAll('.mode-btn');
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        body.classList.remove('mode-ring', 'mode-pixel', 'mode-crosshair', 'mode-blend');
+        body.classList.add(btn.getAttribute('data-set-mode'));
+
+        followerX = mouseX;
+        followerY = mouseY;
+      });
+    });
+  </script>
+</body>
+</html>

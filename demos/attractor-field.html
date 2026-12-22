@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>光标排斥 / 吸引力场特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: rgba(20, 24, 33, 0.82);
+      --border: #262d3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 20px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 全屏物理力场画布 */
+    #field-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* 顶部标题与控制栏（悬浮在点阵之上） */
+    .top-panel {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      max-width: 880px;
+      width: 100%;
+      pointer-events: auto;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(6px);
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .top-panel p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+    }
+
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0b0d12;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* 中间留出大面积空白画布供自由拨动点阵 */
+    .spacer {
+      flex: 1;
+      min-height: 220px;
+      pointer-events: none;
+    }
+
+    /* 底部静态原理说明卡片 */
+    .bottom-panel {
+      position: relative;
+      z-index: 10;
+      max-width: 960px;
+      width: 100%;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .info-box {
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.02rem;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--accent);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏点阵/字符物理力场画布 -->
+  <canvas id="field-canvas"></canvas>
+
+  <!-- 顶部标题与模式切换栏 -->
+  <div class="top-panel">
+    <span class="badge">EFFECT #05 · CURSOR REPEL & ATTRACT FIELD</span>
+    <h1>光标排斥与吸引力场</h1>
+    <p>在屏幕空白处滑动或按住鼠标，拨动全屏高密度点阵与字符矩阵（点击屏幕可触发冲击波）</p>
+
+    <div class="switcher">
+      <button class="mode-btn active" data-mode="repel">1. 排斥力场（躲避波纹）</button>
+      <button class="mode-btn" data-mode="attract">2. 黑洞引力（聚拢吸附）</button>
+      <button class="mode-btn" data-mode="chars">3. 字符矩阵排斥</button>
+      <button class="mode-btn" data-mode="needles">4. 磁针指向矩阵</button>
+    </div>
+  </div>
+
+  <!-- 中央大面积自由交互区 -->
+  <div class="spacer"></div>
+
+  <!-- 底部纯静态原理说明框 -->
+  <div class="bottom-panel">
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>胡克定律弹簧锚点</h3>
+          <p>每个圆点或字符都绑定了原始网格坐标（originX, originY），受外力推开或吸拢后，会依据胡克弹性公式丝滑弹回原位。</p>
+        </div>
+        <span class="card-tag">HOOKE'S LAW · SPRING DAMPING</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>局部高亮与色彩映射</h3>
+          <p>节点偏离原位越远或距离光标越近，其尺寸与透明度自动增强，并动态映射为霓虹青紫渐变色。</p>
+        </div>
+        <span class="card-tag">DISTANCE-BASED COLOR MAP</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>点击脉冲冲击波</h3>
+          <p>除了平滑滑动拨动外，在画面任意空白处点击鼠标左键会瞬间释放一圈强力扩散脉冲波。</p>
+        </div>
+        <span class="card-tag">CLICK IMPULSE WAVE</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('field-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = window.devicePixelRatio || 1;
+
+    let currentMode = 'repel';
+    let nodes = [];
+    const SPACING = 28; // 网格点阵间距
+    const RADIUS = 150; // 光标力场作用半径
+    const CHAR_SET = ['+', '·', '0', '1', '×', '✦'];
+
+    const mouse = {
+      x: -9999,
+      y: -9999,
+      isDown: false
+    };
+
+    // 初始化全屏网格节点
+    function initGrid() {
+      dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      nodes = [];
+      const cols = Math.floor(width / SPACING) + 1;
+      const rows = Math.floor(height / SPACING) + 1;
+      const offsetX = (width - (cols - 1) * SPACING) / 2;
+      const offsetY = (height - (rows - 1) * SPACING) / 2;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ox = offsetX + c * SPACING;
+          const oy = offsetY + r * SPACING;
+          nodes.push({
+            ox,
+            oy,
+            x: ox,
+            y: oy,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            char: CHAR_SET[(r + c) % CHAR_SET.length]
+          });
+        }
+      }
+    }
+
+    initGrid();
+    window.addEventListener('resize', initGrid);
+
+    // 零延迟监听鼠标移动与点击脉冲
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    }, { passive: true });
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      mouse.isDown = true;
+      // 点击瞬间释放强力脉冲波
+      nodes.forEach((n) => {
+        const dx = n.x - e.clientX;
+        const dy = n.y - e.clientY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < RADIUS * 1.4 && dist > 0.1) {
+          const force = (1 - dist / (RADIUS * 1.4)) * 22;
+          const dir = currentMode === 'attract' ? -1 : 1;
+          n.vx += (dx / dist) * force * dir;
+          n.vy += (dy / dist) * force * dir;
+        }
+      });
+    });
+
+    window.addEventListener('mouseup', () => {
+      mouse.isDown = false;
+    });
+
+    document.addEventListener('mouseleave', () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+    });
+
+    // 主物理模拟与渲染循环
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+
+      const springK = 0.085; // 弹簧回归刚度
+      const damping = 0.82;  // 速度阻尼系数
+      const activeRadius = mouse.isDown ? RADIUS * 1.35 : RADIUS;
+
+      ctx.font = '13px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const dx = n.x - mouse.x;
+        const dy = n.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 1. 计算光标力场作用
+        if (dist < activeRadius && dist > 0.01) {
+          const ratio = 1 - dist / activeRadius; // 0(边缘) -> 1(中心)
+          if (currentMode === 'repel' || currentMode === 'chars') {
+            const push = ratio * 3.8;
+            n.vx += (dx / dist) * push;
+            n.vy += (dy / dist) * push;
+          } else if (currentMode === 'attract') {
+            const pull = ratio * 2.6;
+            n.vx -= (dx / dist) * pull;
+            n.vy -= (dy / dist) * pull;
+          }
+        }
+
+        // 2. 胡克弹簧拉力（拉回初始锚点）
+        n.vx += (n.ox - n.x) * springK;
+        n.vy += (n.oy - n.y) * springK;
+
+        // 3. 阻尼衰减与坐标积分
+        n.vx *= damping;
+        n.vy *= damping;
+        n.x += n.vx;
+        n.y += n.vy;
+
+        // 计算偏离程度，用于高亮变色与放大
+        const disp = Math.hypot(n.x - n.ox, n.y - n.oy);
+        const energy = Math.min(disp / 28, 1);
+
+        // 4. 根据不同模式绘制节点
+        if (currentMode === 'repel' || currentMode === 'attract') {
+          const r = 1.8 + energy * 2.6;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          if (energy > 0.05) {
+            ctx.fillStyle = currentMode === 'attract'
+              ? `rgba(192, 132, 252, ${0.35 + energy * 0.65})`
+              : `rgba(56, 189, 248, ${0.35 + energy * 0.65})`;
+          } else {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+          }
+          ctx.fill();
+        } else if (currentMode === 'chars') {
+          ctx.save();
+          ctx.translate(n.x, n.y);
+          ctx.rotate(energy * 1.5);
+          ctx.fillStyle = energy > 0.05
+            ? `rgba(52, 211, 153, ${0.35 + energy * 0.65})`
+            : 'rgba(148, 163, 184, 0.24)';
+          ctx.fillText(n.char, 0, 0);
+          ctx.restore();
+        } else if (currentMode === 'needles') {
+          // 磁针模式：原地旋转指向光标
+          const targetAngle = dist < 600
+            ? Math.atan2(mouse.y - n.oy, mouse.x - n.ox)
+            : 0;
+          const proximity = Math.max(0, 1 - dist / 320);
+
+          ctx.save();
+          ctx.translate(n.ox, n.oy);
+          ctx.rotate(targetAngle);
+          ctx.beginPath();
+          ctx.moveTo(-6, 0);
+          ctx.lineTo(6 + proximity * 4, 0);
+          ctx.strokeStyle = proximity > 0.05
+            ? `rgba(56, 189, 248, ${0.28 + proximity * 0.72})`
+            : 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = 1.5 + proximity * 1.2;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+
+    // 切换力场模式
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.getAttribute('data-mode');
+      });
+    });
+  </script>
+</body>
+</html>

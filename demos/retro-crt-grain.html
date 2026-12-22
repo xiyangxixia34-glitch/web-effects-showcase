@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>复古 CRT 扫描线与胶片噪点特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --card: #11151f;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --phosphor: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      position: relative;
+      transition: filter 0.3s ease;
+    }
+
+    /* ================= 1. 屏幕边缘暗角 (CRT Vignette) ================= */
+    .crt-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      background: radial-gradient(
+        circle at 50% 50%,
+        transparent 56%,
+        rgba(0, 0, 0, 0.45) 84%,
+        rgba(0, 0, 0, 0.88) 100%
+      );
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+
+    body.no-vignette .crt-vignette {
+      opacity: 0;
+    }
+
+    /* ================= 2. 水平扫描线与滚动刷新光带 (Scanlines) ================= */
+    .crt-scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 92;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.36) 2px,
+        rgba(0, 0, 0, 0.36) 4px
+      );
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+
+    /* 缓慢向下扫过的老式电视电子束刷新亮带 */
+    .crt-scanlines::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 110px;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(255, 255, 255, 0.045) 50%,
+        transparent 100%
+      );
+      animation: scanBeam 6.5s linear infinite;
+    }
+
+    @keyframes scanBeam {
+      0%   { top: -120px; }
+      100% { top: 100vh; }
+    }
+
+    body.no-scanlines .crt-scanlines {
+      opacity: 0;
+    }
+
+    /* ================= 3. 高频跳动胶片颗粒噪点 (Film Grain Canvas) ================= */
+    #grain-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 94;
+      opacity: 0.075;
+      mix-blend-mode: screen;
+      transition: opacity 0.3s ease;
+    }
+
+    body.no-grain #grain-canvas {
+      opacity: 0;
+    }
+
+    /* 绿色单色荧光屏滤镜模式 */
+    body.phosphor-mode {
+      filter: sepia(100%) hue-rotate(75deg) saturate(260%) contrast(1.1);
+    }
+
+    /* ================= 前景展示舞台与控制栏 ================= */
+    .container {
+      max-width: 960px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+      text-shadow: -1.5px 0 rgba(255, 0, 85, 0.65), 1.5px 0 rgba(0, 240, 255, 0.65);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 独立图层开关控制栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .toggle-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .toggle-btn.active {
+      background: var(--accent);
+      color: #07090d;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    .toggle-btn.green.active {
+      background: #22c55e;
+      color: #052e16;
+      border-color: #22c55e;
+    }
+
+    /* 模拟复古电视屏幕测试画面 */
+    .tv-frame {
+      background: radial-gradient(circle at 50% 50%, #162038 0%, #090d16 100%);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 28px;
+      padding: 36px 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(0, 0, 0, 0.75);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tv-hud {
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 13px;
+      color: #22c55e;
+      margin-bottom: 24px;
+      letter-spacing: 1.5px;
+    }
+
+    .rec-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+      margin-right: 6px;
+      animation: blinkRec 1s infinite;
+    }
+
+    @keyframes blinkRec {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.2; }
+    }
+
+    .color-bars {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      height: 110px;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .color-bars span:nth-child(1) { background: #e2e8f0; }
+    .color-bars span:nth-child(2) { background: #facc15; }
+    .color-bars span:nth-child(3) { background: #38bdf8; }
+    .color-bars span:nth-child(4) { background: #22c55e; }
+    .color-bars span:nth-child(5) { background: #e879f9; }
+    .color-bars span:nth-child(6) { background: #ef4444; }
+    .color-bars span:nth-child(7) { background: #2563eb; }
+
+    .tv-caption {
+      text-align: center;
+      font-family: monospace;
+      font-size: 14px;
+      color: #cbd5e1;
+      letter-spacing: 2px;
+    }
+
+    /* 底部静态原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏顶层三合一复古滤镜覆盖层（pointer-events: none 不遮挡任何点击） -->
+  <div class="crt-vignette"></div>
+  <div class="crt-scanlines"></div>
+  <canvas id="grain-canvas"></canvas>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #28 · RETRO CRT & FILM GRAIN</span>
+      <h1>复古 CRT 扫描线与胶片噪点</h1>
+      <p>点击下方开关按钮，自由组合老式电视扫描线、动态胶片雪花颗粒、屏幕暗角与单色绿幕滤镜</p>
+    </header>
+
+    <!-- 独立滤镜层开关 -->
+    <div class="controls">
+      <button class="toggle-btn active" data-toggle="no-scanlines">✓ CRT 水平扫描线</button>
+      <button class="toggle-btn active" data-toggle="no-grain">✓ 动态胶片噪点</button>
+      <button class="toggle-btn active" data-toggle="no-vignette">✓ 显像管屏幕暗角</button>
+      <button class="toggle-btn green" id="phosphor-btn">单色绿色荧光屏模式</button>
+    </div>
+
+    <!-- 模拟老式电视信号测试卡画面 -->
+    <div class="tv-frame">
+      <div class="tv-hud">
+        <span><i class="rec-dot"></i>PLAY // VHS-HI-FI</span>
+        <span id="tv-clock">CH-03 · 60HZ NTSC</span>
+      </div>
+
+      <div class="color-bars">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="tv-caption">[ SIGNAL LOCKED · POINTER-EVENTS: NONE OVERLAY ]</div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>重复线性渐变扫描线</h3>
+        <p>利用 repeating-linear-gradient 每隔 2px 绘制一条半透明黑线，并叠加一条缓慢向下扫过的电子束刷新光带。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>离屏低分辨率噪点缓冲</h3>
+        <p>使用 180×180 像素的离屏 Canvas 生成随机黑白噪点图，拉伸铺满全屏并以 24FPS 刷新，模拟真实 35mm 胶片颗粒且几乎不占 CPU。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>全穿透交互隔离 (pointer-events)</h3>
+        <p>所有顶层滤镜均设置 position: fixed; inset: 0; pointer-events: none，鼠标点击与文字选择可直接穿透滤镜正常操作下方网页。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const body = document.body;
+    const grainCanvas = document.getElementById('grain-canvas');
+    const gCtx = grainCanvas.getContext('2d');
+
+    // 1. 生成轻量级 24FPS 动态胶片颗粒噪点
+    const GRAIN_SIZE = 180;
+    grainCanvas.width = GRAIN_SIZE;
+    grainCanvas.height = GRAIN_SIZE;
+    const imgData = gCtx.createImageData(GRAIN_SIZE, GRAIN_SIZE);
+    const buffer = new Uint32Array(imgData.data.buffer);
+
+    let lastGrainTime = 0;
+    function renderGrain(timestamp) {
+      // 控制约 24FPS 胶片帧率，既有复古颗粒跳动感又极度省电
+      if (timestamp - lastGrainTime > 42 && !body.classList.contains('no-grain')) {
+        lastGrainTime = timestamp;
+        for (let i = 0; i < buffer.length; i++) {
+          const v = (Math.random() * 255) | 0;
+          // ABGR 小端序写入灰度像素
+          buffer[i] = (255 << 24) | (v << 16) | (v << 8) | v;
+        }
+        gCtx.putImageData(imgData, 0, 0);
+      }
+      requestAnimationFrame(renderGrain);
+    }
+    requestAnimationFrame(renderGrain);
+
+    // 2. 独立切换扫描线、噪点、暗角图层
+    document.querySelectorAll('.toggle-btn[data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cls = btn.getAttribute('data-toggle');
+        const isDisabled = body.classList.toggle(cls);
+        btn.classList.toggle('active', !isDisabled);
+        const label = btn.textContent.replace(/^[✓✕]\s*/, '');
+        btn.textContent = `${!isDisabled ? '✓' : '✕'} ${label}`;
+      });
+    });
+
+    // 3. 切换绿色单色荧光屏模式
+    const phosphorBtn = document.getElementById('phosphor-btn');
+    phosphorBtn.addEventListener('click', () => {
+      const isPhosphor = body.classList.toggle('phosphor-mode');
+      phosphorBtn.classList.toggle('active', isPhosphor);
+    });
+  </script>
+</body>
+</html>

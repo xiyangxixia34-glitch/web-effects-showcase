@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多层视差滚动特效 (Parallax Scrolling) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --card: #111520;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* 顶部实时滚动进度与速度指示条 */
+    .hud-bar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: rgba(17, 21, 32, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .hud-bar strong {
+      color: var(--accent);
+    }
+
+    /* ================= 首屏全宽多层视差舞台 (Hero Parallax) ================= */
+    .parallax-hero {
+      position: relative;
+      width: 100%;
+      height: 115vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 25%, #162238 0%, #07090e 75%);
+    }
+
+    .p-layer {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    /* 第 1 层（最远背景 · 0.15x 极慢速）：星空与发光满月 */
+    .layer-sky {
+      background-image:
+        radial-gradient(2px 2px at 15% 20%, #ffffff, transparent),
+        radial-gradient(1.5px 1.5px at 32% 14%, #bae6fd, transparent),
+        radial-gradient(2px 2px at 68% 18%, #ffffff, transparent),
+        radial-gradient(1.5px 1.5px at 84% 28%, #e0f2fe, transparent),
+        radial-gradient(1px 1px at 48% 35%, #ffffff, transparent),
+        radial-gradient(2px 2px at 24% 42%, #7dd3fc, transparent),
+        radial-gradient(1.5px 1.5px at 78% 45%, #ffffff, transparent);
+      background-size: 550px 550px;
+    }
+
+    .moon {
+      position: absolute;
+      top: 14%;
+      right: 18%;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #bae6fd 55%, #0284c7 100%);
+      box-shadow: 0 0 60px rgba(56, 189, 248, 0.45), 0 0 120px rgba(56, 189, 248, 0.2);
+    }
+
+    /* 第 2 层（远景山脉 · 0.35x 慢速） */
+    .layer-mountains-far svg {
+      position: absolute;
+      bottom: 8%;
+      left: 0;
+      width: 100%;
+      height: 62%;
+    }
+
+    /* 第 3 层（巨幅视差主标题 · 0.62x 中速） */
+    .layer-title {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 20px;
+      margin-top: -12vh;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .layer-title h1 {
+      font-size: clamp(2.8rem, 7vw, 5.6rem);
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-shadow: 0 12px 36px rgba(0, 0, 0, 0.75);
+      margin-bottom: 12px;
+    }
+
+    .layer-title p {
+      font-size: 1.05rem;
+      color: #cbd5e1;
+      letter-spacing: 2px;
+    }
+
+    /* 第 4 层（中景雪山 · 0.78x 中快速） */
+    .layer-mountains-mid svg {
+      position: absolute;
+      bottom: -2%;
+      left: 0;
+      width: 100%;
+      height: 54%;
+    }
+
+    /* 第 5 层（最近前景剪影 · 1.0x 原速锚定地面） */
+    .layer-foreground {
+      z-index: 5;
+    }
+
+    .layer-foreground svg {
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      width: 100%;
+      height: 42%;
+    }
+
+    /* 向下滚动引导提示 */
+    .scroll-cue {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      font-family: monospace;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: rgba(255, 255, 255, 0.75);
+      animation: bounceCue 1.8s infinite;
+    }
+
+    @keyframes bounceCue {
+      0%, 100% { transform: translate(-50%, 0); }
+      50%      { transform: translate(-50%, 8px); }
+    }
+
+    /* ================= 下半部分：内容区与卡片内部相对视差 ================= */
+    .content-section {
+      position: relative;
+      z-index: 20;
+      background: var(--bg);
+      padding: 90px 20px 110px;
+      border-top: 1px solid rgba(56, 189, 248, 0.2);
+    }
+
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 56px;
+    }
+
+    .section-head h2 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* 错落视差卡片组（不同列以不同滚动速率上下交错浮动） */
+    .parallax-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 28px;
+      margin-bottom: 64px;
+    }
+
+    .p-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 30px;
+      min-height: 250px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      will-change: transform;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .speed-tag {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .p-card h3 {
+      font-size: 1.3rem;
+      margin: 14px 0 8px;
+    }
+
+    .p-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部实时滚动进度 HUD -->
+  <div class="hud-bar">
+    <span>SCROLL Y: <strong id="hud-scroll">0px</strong></span>
+    <span>|</span>
+    <span>SKY: <strong>0.15x</strong></span>
+    <span>MOUNTAIN: <strong>0.45x</strong></span>
+    <span>FOREGROUND: <strong>1.0x</strong></span>
+  </div>
+
+  <!-- 首屏全宽多层视差舞台 -->
+  <section class="parallax-hero" id="hero-stage">
+    <!-- 第 1 层：远景星空与满月 (0.15x) -->
+    <div class="p-layer layer-sky" data-speed="0.15">
+      <div class="moon"></div>
+    </div>
+
+    <!-- 第 2 层：远景连绵山脉 (0.35x) -->
+    <div class="p-layer layer-mountains-far" data-speed="0.35">
+      <svg viewBox="0 0 1440 400" preserveAspectRatio="none">
+        <path fill="#131c2e" d="M0,260 L180,120 L380,250 L620,90 L890,240 L1140,110 L1440,230 L1440,400 L0,400 Z"/>
+      </svg>
+    </div>
+
+    <!-- 第 3 层：主标题文字 (0.62x · 向下滚动时文字缓缓沉入山后) -->
+    <div class="p-layer layer-title" data-speed="0.62">
+      <span class="badge">EFFECT #18 · MULTI-LAYER PARALLAX</span>
+      <h1>PARALLAX DEPTH</h1>
+      <p>上下滑动鼠标滚轮 · 体验前景、中景与远景的差速空间纵深</p>
+    </div>
+
+    <!-- 第 4 层：中景暗蓝山峰 (0.78x) -->
+    <div class="p-layer layer-mountains-mid" data-speed="0.78">
+      <svg viewBox="0 0 1440 360" preserveAspectRatio="none">
+        <path fill="#0c121e" d="M0,280 L240,110 L490,270 L760,80 L1060,260 L1320,130 L1440,220 L1440,360 L0,360 Z"/>
+      </svg>
+    </div>
+
+    <!-- 第 5 层：最近前景剪影 (1.0x 原速，严丝合缝衔接下方正文区) -->
+    <div class="p-layer layer-foreground">
+      <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+        <path fill="#07090e" d="M0,210 L140,150 L290,230 L480,140 L680,240 L920,130 L1180,220 L1440,140 L1440,300 L0,300 Z"/>
+      </svg>
+    </div>
+
+    <div class="scroll-cue">↓ SCROLL DOWN TO EXPLORE ↓</div>
+  </section>
+
+  <!-- 下半部分：内容区与错落卡片相对视差 -->
+  <section class="content-section" id="cards-section">
+    <div class="container">
+      <div class="section-head">
+        <h2>多列交错相对视差卡片</h2>
+        <p>继续上下滚动页面，观察下方三列卡片如何以不同垂直速率错落浮动，营造立体排版层次</p>
+      </div>
+
+      <div class="parallax-cards">
+        <!-- 卡片 A：负向微浮 (-0.08) -->
+        <div class="p-card" data-card-speed="-0.08">
+          <div>
+            <span class="speed-tag">SPEED: -0.08x (反向轻浮)</span>
+            <h3>远景低速层原理</h3>
+            <p>现实世界中，距离观察者越远的物体（如月亮、星辰、远山），在视角移动时位移幅度越小。将背景速率设为 0.15x~0.35x 即可模拟无穷远景。</p>
+          </div>
+          <span style="font-family: monospace; font-size: 12px; color: var(--accent);">TRANSLATE3D GPU LAYER</span>
+        </div>
+
+        <!-- 卡片 B：正向加快 (+0.09) -->
+        <div class="p-card" data-card-speed="0.09">
+          <div>
+            <span class="speed-tag">SPEED: +0.09x (正向加快)</span>
+            <h3>中景文字穿插遮挡</h3>
+            <p>首屏大标题位于远山与近景山峰之间（0.62x 速率），向下滚动时标题会自然沉入近景暗色山峰剪影背后，产生电影级景深遮挡。</p>
+          </div>
+          <span style="font-family: monospace; font-size: 12px; color: #f472b6;">Z-INDEX DEPTH STACKING</span>
+        </div>
+
+        <!-- 卡片 C：反向大幅 (-0.14) -->
+        <div class="p-card" data-card-speed="-0.14">
+          <div>
+            <span class="speed-tag">SPEED: -0.14x (强力错落)</span>
+            <h3>RequestAnimationFrame 节流</h3>
+            <p>滚动事件仅记录最新 scrollY 数值，实际位移渲染统一在 requestAnimationFrame 刷新周期内通过 translate3d 执行，杜绝掉帧抖动。</p>
+          </div>
+          <span style="font-family: monospace; font-size: 12px; color: #34d399;">60FPS · ZERO LAYOUT THRASH</span>
+        </div>
+      </div>
+
+      <div class="info-bar">
+        <span><strong>核心公式：</strong> offsetY = scrollY × (1 - layerSpeed)</span>
+        <span><strong>性能优化：</strong> 全程使用 transform: translate3d() 触发硬件加速，不修改 top/margin</span>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const heroLayers = document.querySelectorAll('.p-layer[data-speed]');
+    const parallaxCards = document.querySelectorAll('.p-card[data-card-speed]');
+    const cardsSection = document.getElementById('cards-section');
+    const hudScroll = document.getElementById('hud-scroll');
+
+    let latestScrollY = window.scrollY;
+    let ticking = false;
+
+    // 监听滚动事件，使用 rAF 合并渲染帧
+    window.addEventListener('scroll', () => {
+      latestScrollY = window.scrollY;
+      if (!ticking) {
+        requestAnimationFrame(updateParallax);
+        ticking = true;
+      }
+    }, { passive: true });
+
+    function updateParallax() {
+      // 更新顶部 HUD 读数
+      hudScroll.textContent = `${Math.round(latestScrollY)}px`;
+
+      // 1. 首屏多层级视差计算（仅在首屏可见范围内计算，节省算力）
+      const heroHeight = window.innerHeight * 1.2;
+      if (latestScrollY <= heroHeight) {
+        heroLayers.forEach((layer) => {
+          const speed = parseFloat(layer.getAttribute('data-speed'));
+          // 速度越小的背景层，向下偏移越多以抵消页面向上滚动，从而显得移动极慢
+          const yPos = latestScrollY * (1 - speed);
+          layer.style.transform = `translate3d(0, ${yPos}px, 0)`;
+        });
+      }
+
+      // 2. 下半部分卡片交错相对视差（基于卡片区域相对视口中心的距离计算）
+      const sectionRect = cardsSection.getBoundingClientRect();
+      const viewportCenter = window.innerHeight / 2;
+      const sectionCenter = sectionRect.top + sectionRect.height / 2;
+      const distFromCenter = sectionCenter - viewportCenter;
+
+      parallaxCards.forEach((card) => {
+        const cardSpeed = parseFloat(card.getAttribute('data-card-speed'));
+        const offset = distFromCenter * cardSpeed;
+        card.style.transform = `translate3d(0, ${offset}px, 0)`;
+      });
+
+      ticking = false;
+    }
+
+    // 页面初始化执行一次定位
+    updateParallax();
+  </script>
+</body>
+</html>

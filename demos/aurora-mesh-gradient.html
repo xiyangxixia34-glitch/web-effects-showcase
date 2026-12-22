@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>流体渐变光斑特效 (Aurora Mesh Gradient) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #06080f;
+      --text: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.72);
+      --c1: #38bdf8;
+      --c2: #a855f7;
+      --c3: #ec4899;
+      --c4: #10b981;
+      --blur-amount: 85px;
+      --speed-mult: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ================= 全屏流体极光画布层 ================= */
+    .aurora-canvas {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+      filter: blur(var(--blur-amount)) saturate(135%);
+      transform: translateZ(0); /* 强制开启独立 GPU 合成层 */
+    }
+
+    /* 细腻噪点胶片纹理层（消除大面积渐变色带断层，增加高级质感） */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://w3.org id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      mix-blend-mode: screen;
+      opacity: 0.78;
+      will-change: transform;
+      transition: background-color 0.8s ease;
+    }
+
+    .blob-1 {
+      width: 52vw;
+      height: 52vw;
+      min-width: 420px;
+      min-height: 420px;
+      background: var(--c1);
+      top: -12%;
+      left: -8%;
+      animation: drift1 calc(18s / var(--speed-mult)) ease-in-out infinite alternate;
+    }
+
+    .blob-2 {
+      width: 48vw;
+      height: 48vw;
+      min-width: 380px;
+      min-height: 380px;
+      background: var(--c2);
+      top: 10%;
+      right: -10%;
+      animation: drift2 calc(22s / var(--speed-mult)) ease-in-out infinite alternate;
+    }
+
+    .blob-3 {
+      width: 50vw;
+      height: 50vw;
+      min-width: 400px;
+      min-height: 400px;
+      background: var(--c3);
+      bottom: -18%;
+      left: 15%;
+      animation: drift3 calc(20s / var(--speed-mult)) ease-in-out infinite alternate;
+    }
+
+    .blob-4 {
+      width: 42vw;
+      height: 42vw;
+      min-width: 340px;
+      min-height: 340px;
+      background: var(--c4);
+      bottom: -10%;
+      right: 12%;
+      animation: drift4 calc(25s / var(--speed-mult)) ease-in-out infinite alternate;
+    }
+
+    /* 第 5 个光斑：柔和跟随鼠标光标漂移 */
+    .blob-cursor {
+      width: 340px;
+      height: 340px;
+      background: var(--c1);
+      top: 0;
+      left: 0;
+      opacity: 0.55;
+      transform: translate3d(-500px, -500px, 0);
+    }
+
+    @keyframes drift1 {
+      0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+      50%  { transform: translate3d(16vw, 12vh, 0) scale(1.18) rotate(45deg); }
+      100% { transform: translate3d(8vw, 24vh, 0) scale(0.92) rotate(90deg); }
+    }
+
+    @keyframes drift2 {
+      0%   { transform: translate3d(0, 0, 0) scale(1.05); }
+      50%  { transform: translate3d(-18vw, 16vh, 0) scale(0.88); }
+      100% { transform: translate3d(-10vw, -8vh, 0) scale(1.15); }
+    }
+
+    @keyframes drift3 {
+      0%   { transform: translate3d(0, 0, 0) scale(0.95); }
+      50%  { transform: translate3d(14vw, -18vh, 0) scale(1.2); }
+      100% { transform: translate3d(-12vw, -10vh, 0) scale(1.02); }
+    }
+
+    @keyframes drift4 {
+      0%   { transform: translate3d(0, 0, 0) scale(1.1); }
+      50%  { transform: translate3d(-15vw, -14vh, 0) scale(0.9); }
+      100% { transform: translate3d(10vw, -22vh, 0) scale(1.14); }
+    }
+
+    /* ================= 前景内容与玻璃控制面板 ================= */
+    .container {
+      max-width: 960px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      font-weight: 900;
+      margin-bottom: 10px;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    /* 配色方案切换器 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .theme-btn {
+      background: rgba(15, 18, 28, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 9px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .theme-btn:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.48);
+    }
+
+    .theme-btn.active {
+      background: #ffffff;
+      color: #06080f;
+      border-color: #ffffff;
+      font-weight: 800;
+    }
+
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* 前景半透明玻璃原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .glass-box {
+      background: rgba(12, 15, 24, 0.45);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 185px;
+      user-select: none;
+    }
+
+    .glass-box h3 {
+      font-size: 1.12rem;
+      margin-bottom: 8px;
+    }
+
+    .glass-box p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+
+    .code-tag {
+      margin-top: 16px;
+      font-family: monospace;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.75);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏流体渐变极光光斑画布 -->
+  <div class="aurora-canvas">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="blob blob-4"></div>
+    <div class="blob blob-cursor" id="blob-cursor"></div>
+  </div>
+
+  <!-- 细腻胶片噪点纹理层（防渐变色带断层） -->
+  <div class="noise-overlay"></div>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #26 · AURORA MESH GRADIENT</span>
+      <h1>流体渐变极光光斑背景</h1>
+      <p>多组独立色团在超大高斯模糊下交汇融合，移动鼠标还会牵引第五道流光伴随漂移</p>
+    </header>
+
+    <!-- 4 套极光配色与流速切换器 -->
+    <div class="switcher">
+      <button class="theme-btn active" data-colors="#38bdf8,#a855f7,#ec4899,#10b981">
+        <span class="swatch-dot" style="background: linear-gradient(135deg, #38bdf8, #ec4899);"></span>
+        1. 赛博极光 (Cyber Aurora)
+      </button>
+      <button class="theme-btn" data-colors="#f43f5e,#f59e0b,#fb7185,#8b5cf6">
+        <span class="swatch-dot" style="background: linear-gradient(135deg, #f43f5e, #f59e0b);"></span>
+        2. 日落熔岩 (Sunset Lava)
+      </button>
+      <button class="theme-btn" data-colors="#06b6d4,#3b82f6,#14b8a6,#6366f1">
+        <span class="swatch-dot" style="background: linear-gradient(135deg, #06b6d4, #6366f1);"></span>
+        3. 深海冰川 (Deep Ocean)
+      </button>
+      <button class="theme-btn" data-colors="#10b981,#facc15,#059669,#38bdf8">
+        <span class="swatch-dot" style="background: linear-gradient(135deg, #10b981, #facc15);"></span>
+        4. 翡翠森光 (Emerald Forest)
+      </button>
+      <button class="theme-btn" id="speed-btn">
+        ⚡ 流速：正常巡航 (1x)
+      </button>
+    </div>
+
+    <!-- 前景半透明玻璃原理说明卡片 -->
+    <div class="grid">
+      <div class="glass-box">
+        <div>
+          <h3>滤色混合交融 (Screen Blend)</h3>
+          <p>四个独立漂移的高饱和色团开启 mix-blend-mode: screen，当光斑彼此重叠时亮度自然叠加，呈现通透的霓虹极光感。</p>
+        </div>
+        <span class="code-tag">MIX-BLEND-MODE: SCREEN</span>
+      </div>
+
+      <div class="glass-box">
+        <div>
+          <h3>超大数据模糊与胶片噪点</h3>
+          <p>外层容器统一施加 85px 高斯模糊，并叠加一层 4% 透明度的 SVG 分形噪点纹理，彻底消除大屏幕上的颜色断层。</p>
+        </div>
+        <span class="code-tag">FILTER: BLUR(85PX) + NOISE</span>
+      </div>
+
+      <div class="glass-box">
+        <div>
+          <h3>第五道光标伴随流光</h3>
+          <p>在自动漂移的四个主光团之外，额外加入一个平滑插值跟随鼠标指针的伴生光斑，移动鼠标即可局部提亮背景。</p>
+        </div>
+        <span class="code-tag">INTERACTIVE CURSOR BLOB</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const themeBtns = document.querySelectorAll('.theme-btn[data-colors]');
+    const speedBtn = document.getElementById('speed-btn');
+    const blobCursor = document.getElementById('blob-cursor');
+
+    // 1. 切换 4 套极光配色方案（带 CSS 平滑过渡）
+    themeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const [c1, c2, c3, c4] = btn.getAttribute('data-colors').split(',');
+        root.style.setProperty('--c1', c1);
+        root.style.setProperty('--c2', c2);
+        root.style.setProperty('--c3', c3);
+        root.style.setProperty('--c4', c4);
+      });
+    });
+
+    // 2. 切换极光流动速度（1x 正常巡航 vs 2.8x 疾速极光）
+    let isFast = false;
+    speedBtn.addEventListener('click', () => {
+      isFast = !isFast;
+      root.style.setProperty('--speed-mult', isFast ? '2.8' : '1');
+      speedBtn.textContent = isFast ? '⚡ 流速：疾速极光 (2.8x)' : '⚡ 流速：正常巡航 (1x)';
+      speedBtn.classList.toggle('active', isFast);
+    });
+
+    // 3. 第五道流光光斑平滑跟随鼠标指针
+    let targetX = window.innerWidth / 2;
+    let targetY = window.innerHeight / 2;
+    let currentX = targetX;
+    let currentY = targetY;
+
+    window.addEventListener('mousemove', (e) => {
+      targetX = e.clientX - 170; // 减去光斑半径 (340 / 2) 使其居中于鼠标
+      targetY = e.clientY - 170;
+    }, { passive: true });
+
+    function animateCursorBlob() {
+      currentX += (targetX - currentX) * 0.08;
+      currentY += (targetY - currentY) * 0.08;
+      blobCursor.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+      requestAnimationFrame(animateCursorBlob);
+    }
+
+    animateCursorBlob();
+  </script>
+</body>
+</html>

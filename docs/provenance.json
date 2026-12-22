@@ -1,0 +1,351 @@
+{
+  "origin": "网站特效1.1",
+  "copiedAt": "2026-12-23",
+  "note": "Original demos were copied byte-for-byte; only filenames and folder layout changed.",
+  "files": [
+    {
+      "id": "custom-cursor",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/1.自定义趣味光标1.2.html",
+      "target": "demos/custom-cursor.html",
+      "bytes": 15263,
+      "sha256": "70df43f08de7b035cc26def04eae324ab148f59758a9597e96bb000bac467168",
+      "version": "1.2"
+    },
+    {
+      "id": "cursor-trail",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/2.光标拖尾与粒子1.0.html",
+      "target": "demos/cursor-trail.html",
+      "bytes": 13419,
+      "sha256": "52c911406b3cbf3292eb2dfa180311cfee4d34870fc7db8c66ac8647c761bee2",
+      "version": "1.0"
+    },
+    {
+      "id": "magnetic-buttons",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/3.磁吸按钮1.4.html",
+      "target": "demos/magnetic-buttons.html",
+      "bytes": 16784,
+      "sha256": "1f3ee8ed5799b5c385a58ce7e660e937238e11a6962ed3dbc19345677896457f",
+      "version": "1.4"
+    },
+    {
+      "id": "spotlight-secret",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/4.聚光灯-手电筒1.1.html",
+      "target": "demos/spotlight-secret.html",
+      "bytes": 11534,
+      "sha256": "e688c77df7279f5acdda77bad632e2e6d6af22a83e8a291cbc209db251b84266",
+      "version": "1.1"
+    },
+    {
+      "id": "attractor-field",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/5.光标排斥-吸引力场1.0.html",
+      "target": "demos/attractor-field.html",
+      "bytes": 12066,
+      "sha256": "4113d27c80da70f900304eef2772a37dcd15815da3a50be45e15e474a4827bf4",
+      "version": "1.0"
+    },
+    {
+      "id": "flashlight-reveal",
+      "source": "一、 鼠标与光标交互（Cursor & Pointer）/6.手电筒暗夜探照灯揭示1.0.html",
+      "target": "demos/flashlight-reveal.html",
+      "bytes": 13942,
+      "sha256": "f50b0880823f66e1af4454fb8c1338d39e78df1ef3ec89fa333d1771dc4a9b05",
+      "version": "1.0"
+    },
+    {
+      "id": "infinite-marquee",
+      "source": "二、 文字与排版动效（Typography & Text）/1.无限滚动跑马灯1.0.html",
+      "target": "demos/infinite-marquee.html",
+      "bytes": 13911,
+      "sha256": "3ad137519ffd83056716c14d9251cb524847576acecad263bf9c83daf48a8090",
+      "version": "1.0"
+    },
+    {
+      "id": "typewriter-scramble",
+      "source": "二、 文字与排版动效（Typography & Text）/2.打字机与黑客乱码解码1.0.html",
+      "target": "demos/typewriter-scramble.html",
+      "bytes": 14939,
+      "sha256": "9716835dd2b70059f0fcb23b2e7bb22c2592335201748fd9f85a0fff64dc0a8e",
+      "version": "1.0"
+    },
+    {
+      "id": "text-mask-cutout",
+      "source": "二、 文字与排版动效（Typography & Text）/3.文字遮罩与镂空1.0.html",
+      "target": "demos/text-mask-cutout.html",
+      "bytes": 12316,
+      "sha256": "fa4ccfa2d906883072ee9905a662710db90b0e70a55d13f3fc331791edb80049",
+      "version": "1.0"
+    },
+    {
+      "id": "cyber-glitch-text",
+      "source": "二、 文字与排版动效（Typography & Text）/4.赛博故障风1.0.html",
+      "target": "demos/cyber-glitch-text.html",
+      "bytes": 12194,
+      "sha256": "d6ac58eceee90c74db0e9411a0235ee223ec363214b234b904056a138911baef",
+      "version": "1.0"
+    },
+    {
+      "id": "wave-jelly-text",
+      "source": "二、 文字与排版动效（Typography & Text）/5.波浪与果冻文字1.0.html",
+      "target": "demos/wave-jelly-text.html",
+      "bytes": 12873,
+      "sha256": "569a91f088cb392c9073722450fd4967aafa7631eb0b6bcef309b2e7f9360ad7",
+      "version": "1.0"
+    },
+    {
+      "id": "hover-roll-text",
+      "source": "二、 文字与排版动效（Typography & Text）/6.悬停上限翻滚文字1.1.html",
+      "target": "demos/hover-roll-text.html",
+      "bytes": 13601,
+      "sha256": "4b9f22eaf5d51f81ab63851407d5665eb920501ad32361549b818872602d1f1b",
+      "version": "1.1"
+    },
+    {
+      "id": "tilt-parallax-card",
+      "source": "三、 卡片与容器交互（Cards & Containers）/1.3D 倾斜视差卡片1.0.html",
+      "target": "demos/tilt-parallax-card.html",
+      "bytes": 12457,
+      "sha256": "7f365b37352f5380e1427ac94c0136d0f702143615f48a47fc2397812bb944cb",
+      "version": "1.0"
+    },
+    {
+      "id": "glowing-border-track",
+      "source": "三、 卡片与容器交互（Cards & Containers）/2.边框流光追踪1.0.html",
+      "target": "demos/glowing-border-track.html",
+      "bytes": 9715,
+      "sha256": "efc828c9dc6cbe9da74155a64e2fa60c197045cc24dc7d132a01ace16a735310",
+      "version": "1.0"
+    },
+    {
+      "id": "hover-peel-xray",
+      "source": "三、 卡片与容器交互（Cards & Containers）/3悬停穿透-透视1.0.html",
+      "target": "demos/hover-peel-xray.html",
+      "bytes": 12244,
+      "sha256": "6f6edfa60f9d3809e692790da5b95b8246095b8f579d3d384f5644feccb57c24",
+      "version": "1.0"
+    },
+    {
+      "id": "accordion-gallery",
+      "source": "三、 卡片与容器交互（Cards & Containers）/4.手风琴展开1.0.html",
+      "target": "demos/accordion-gallery.html",
+      "bytes": 13800,
+      "sha256": "1141d3046986bbb7f2a31eb2419b92dbc8f67903a2cf3de5730a30236ec62506",
+      "version": "1.0"
+    },
+    {
+      "id": "stacked-shuffle-cards",
+      "source": "三、 卡片与容器交互（Cards & Containers）/5.堆叠洗牌卡片1.0.html",
+      "target": "demos/stacked-shuffle-cards.html",
+      "bytes": 15780,
+      "sha256": "5e30e07fb5de793b4b9926bdf7ffb93643fa80e7a6cd2c36cb385cf0d75a0b3d",
+      "version": "1.0"
+    },
+    {
+      "id": "glassmorphism-liquid-glass",
+      "source": "三、 卡片与容器交互（Cards & Containers）/6.玻璃拟态与液态玻璃1.0.html",
+      "target": "demos/glassmorphism-liquid-glass.html",
+      "bytes": 13711,
+      "sha256": "52a60980413b520ab4a0e4e2a1f064b839d17b351ca3481aefdb9e54ed262bef",
+      "version": "1.0"
+    },
+    {
+      "id": "parallax-scroll",
+      "source": "四、 滚动驱动动画（Scroll-Driven）/1.视差滚动1.0.html",
+      "target": "demos/parallax-scroll.html",
+      "bytes": 13743,
+      "sha256": "719f7af03bcc6071500c8b2dcac77f4f8d4dad856b489f26db94cd14d4874c8b",
+      "version": "1.0"
+    },
+    {
+      "id": "horizontal-scroll-gallery",
+      "source": "四、 滚动驱动动画（Scroll-Driven）/2.横向滚动画廊1.0.html",
+      "target": "demos/horizontal-scroll-gallery.html",
+      "bytes": 14982,
+      "sha256": "fa8dd8f897a3a159d32ae227b507313d76509b3861a58ffdcd0a7d74cc76be6b",
+      "version": "1.0"
+    },
+    {
+      "id": "sticky-scrollytelling",
+      "source": "四、 滚动驱动动画（Scroll-Driven）/3.固定分屏叙事1.0.html",
+      "target": "demos/sticky-scrollytelling.html",
+      "bytes": 12697,
+      "sha256": "09da00c3791f8ad51f86d327a96f64243df89a2256793d17eb428b5e8cdc40c1",
+      "version": "1.0"
+    },
+    {
+      "id": "scroll-text-reveal",
+      "source": "四、 滚动驱动动画（Scroll-Driven）/4.滚动文字逐字点亮1.2.html",
+      "target": "demos/scroll-text-reveal.html",
+      "bytes": 12281,
+      "sha256": "0fab6a0011d1444bb29022c14532c8822847abda4c8115fe66d6a7dc3033cb70",
+      "version": "1.2"
+    },
+    {
+      "id": "scroll-progress-svg",
+      "source": "四、 滚动驱动动画（Scroll-Driven）/5.滚动进度与路径描边1.1.html",
+      "target": "demos/scroll-progress-svg.html",
+      "bytes": 14502,
+      "sha256": "b283e3cc33991661ed1c9119d999f89cfb0bc5e9caa7247008ca5309ad7507d9",
+      "version": "1.1"
+    },
+    {
+      "id": "creative-preloaders",
+      "source": "五、 页面加载与转场（Preloaders & Transitions）/1.创意开屏加载1.0.html",
+      "target": "demos/creative-preloaders.html",
+      "bytes": 16168,
+      "sha256": "11bcd090becf5fa41bce5ed3e95c2624ef4c0e4f2484f32c3706741ae17b5f10",
+      "version": "1.0"
+    },
+    {
+      "id": "page-transitions",
+      "source": "五、 页面加载与转场（Preloaders & Transitions）/2.无缝页面转场1.1.html",
+      "target": "demos/page-transitions.html",
+      "bytes": 15460,
+      "sha256": "789a2329b95c37f247dad20cc5e2c288f14833f650e01c6664adf47249f148c8",
+      "version": "1.1"
+    },
+    {
+      "id": "stagger-reveal",
+      "source": "五、 页面加载与转场（Preloaders & Transitions）/3.元素入场交错1.2.html",
+      "target": "demos/stagger-reveal.html",
+      "bytes": 12686,
+      "sha256": "d80766d4926e123d17672e931fea1713c7bfe8970835c290302befb5e98b47ad",
+      "version": "1.2"
+    },
+    {
+      "id": "aurora-mesh-gradient",
+      "source": "六、 背景与氛围渲染（Backgrounds & Shaders）/1.流体渐变光斑1.0.html",
+      "target": "demos/aurora-mesh-gradient.html",
+      "bytes": 12292,
+      "sha256": "316ccf88dde66dd59eb5bddcc04f170e68ca3c40877db38c9248936f9475c439",
+      "version": "1.0"
+    },
+    {
+      "id": "particles-constellation",
+      "source": "六、 背景与氛围渲染（Backgrounds & Shaders）/2.动态粒子与几何连线1.1.html",
+      "target": "demos/particles-constellation.html",
+      "bytes": 17099,
+      "sha256": "14a0311996a370841cb72cde731126f5ff9a59e8e7a8f90a0a330a30f4f7bdf0",
+      "version": "1.1"
+    },
+    {
+      "id": "retro-crt-grain",
+      "source": "六、 背景与氛围渲染（Backgrounds & Shaders）/3.复古 CRT 扫描线与噪点1.0.html",
+      "target": "demos/retro-crt-grain.html",
+      "bytes": 11451,
+      "sha256": "3ad17946c27c279ebdaa3a011baef865d1a8a241444b57b2c9ca0823745d11f8",
+      "version": "1.0"
+    },
+    {
+      "id": "fluid-ripples",
+      "source": "六、 背景与氛围渲染（Backgrounds & Shaders）/4.交互式流体与水波纹1.3.html",
+      "target": "demos/fluid-ripples.html",
+      "bytes": 20847,
+      "sha256": "6a650453779fa721ca358696e76f55e5daac04fe2edf5d324456b257f6a98ba3",
+      "version": "1.3"
+    },
+    {
+      "id": "breathing-grid-dots",
+      "source": "六、 背景与氛围渲染（Backgrounds & Shaders）/5.动态呼吸网格波点1.0.html",
+      "target": "demos/breathing-grid-dots.html",
+      "bytes": 12478,
+      "sha256": "5de72cec189d167edfa034f8d41a881a7a5284e08b39dbe8640e39ab739c55f6",
+      "version": "1.0"
+    },
+    {
+      "id": "physics-drop",
+      "source": "七、 物理引擎与趣味彩蛋（Physics & Fun）/1.2D 物理掉落与碰撞1.0.html",
+      "target": "demos/physics-drop.html",
+      "bytes": 14208,
+      "sha256": "c468611e8a816a0c47d88041faa3c46bca7e650819f2818531ab4b1e2f14a3cd",
+      "version": "1.0"
+    },
+    {
+      "id": "confetti-cannon",
+      "source": "七、 物理引擎与趣味彩蛋（Physics & Fun）/2.彩带礼花喷射1.2.html",
+      "target": "demos/confetti-cannon.html",
+      "bytes": 14716,
+      "sha256": "6e4516ef4cc273b2da8f4750d5c35761df04bc730e4719ae4fdc1dd8ed73113c",
+      "version": "1.2"
+    },
+    {
+      "id": "tactile-keys-audio",
+      "source": "七、 物理引擎与趣味彩蛋（Physics & Fun）/3.拟物按键与网页音效1.1.html",
+      "target": "demos/tactile-keys-audio.html",
+      "bytes": 26887,
+      "sha256": "c85ad03b3b964072ef470dd782d0b7100b268f75e23e34061a4827b971ca8e43",
+      "version": "1.1"
+    },
+    {
+      "id": "stickman-duel",
+      "source": "意外/火柴人格斗1.1.html",
+      "target": "demos/stickman-duel.html",
+      "bytes": 44504,
+      "sha256": "bf079b740f9cc678a37cfa5466e4612892acbcdfb1d77d5603d27f49a78c9ba0",
+      "version": "1.1"
+    },
+    {
+      "id": "tag-cloud-cube",
+      "source": "八、 3D 与空间视效（3D & Spatial）/1.3D_旋转标签云-魔方1.0.html",
+      "target": "demos/tag-cloud-cube.html",
+      "bytes": 13760,
+      "sha256": "346975f678ac9f112cfc11f25dc6bab7930f249947b285139015b4278e830927",
+      "version": "1.0"
+    },
+    {
+      "id": "interactive-3d-object",
+      "source": "八、 3D 与空间视效（3D & Spatial）/2.3D_物体交互展示1.1.html",
+      "target": "demos/interactive-3d-object.html",
+      "bytes": 17460,
+      "sha256": "a6ed2b6affeac618c7a64eb8d1cfa0f1393c298bc511de3c214d17261e55f899",
+      "version": "1.1"
+    },
+    {
+      "id": "css-3d-tunnel-gallery",
+      "source": "八、 3D 与空间视效（3D & Spatial）/3.CSS_3D_空间隧道-画廊1.0.html",
+      "target": "demos/css-3d-tunnel-gallery.html",
+      "bytes": 14350,
+      "sha256": "cb160f3ffcf9f2302f4479a1df6fdae49cae3da7380cdd29da7f23fad5fcea10",
+      "version": "1.0"
+    },
+    {
+      "id": "custom-context-menu",
+      "source": "八、 3D 与空间视效（3D & Spatial）/4.自定义右键菜单1.1.html",
+      "target": "demos/custom-context-menu.html",
+      "bytes": 13344,
+      "sha256": "d247d08b60e0531d3d01021d0904fa2dc589648618e5fe7811344849305e8575",
+      "version": "1.1"
+    },
+    {
+      "id": "gooey-blob",
+      "source": "九、 实用组件与高级滤镜（UI Polish & SVG Filters）/1.粘性液态融合1.1.html",
+      "target": "demos/gooey-blob.html",
+      "bytes": 23112,
+      "sha256": "ba68848ba9a38288b3ec2164694d190f77c084caff3a6bb4e621b50a22148a2b",
+      "version": "1.1"
+    },
+    {
+      "id": "pixel-mosaic-transition",
+      "source": "九、 实用组件与高级滤镜（UI Polish & SVG Filters）/2.像素化与马赛克过渡1.1.html",
+      "target": "demos/pixel-mosaic-transition.html",
+      "bytes": 16593,
+      "sha256": "08b46fef42342b9e719c2ed7665ea146353d5ea9641f1430a48add4b9fda7323",
+      "version": "1.1"
+    },
+    {
+      "id": "before-after-slider",
+      "source": "九、 实用组件与高级滤镜（UI Polish & SVG Filters）/3.对比滑块1.0.html",
+      "target": "demos/before-after-slider.html",
+      "bytes": 17567,
+      "sha256": "ff96cea0d115d5a5ddc428b6280ddb9ceb7ac1477252a08884250ae6067cefa5",
+      "version": "1.0"
+    },
+    {
+      "id": "audio-visualizer",
+      "source": "九、 实用组件与高级滤镜（UI Polish & SVG Filters）/4.声波律动音频可视化1.0.html",
+      "target": "demos/audio-visualizer.html",
+      "bytes": 18426,
+      "sha256": "4f04e72f09137100a2b7fd7844138aa66a2d849f34e6fb8853f00cf9f79918d6",
+      "version": "1.0"
+    }
+  ]
+}

@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>声波律动音频可视化特效 (Audio Visualizer) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+      --green: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    /* 控制栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .audio-btn {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #ffffff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .audio-btn:hover { transform: translateY(-2px); }
+    .audio-btn.is-playing { background: linear-gradient(135deg, #f43f5e, #ec4899); }
+
+    .mic-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .mic-btn.is-active { background: var(--green); color: #052e16; border-color: var(--green); font-weight: 800; }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #07090f; border-color: var(--accent); }
+
+    /* ================= 音浪可视化主舞台 ================= */
+    .viz-stage {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      background: radial-gradient(circle at 50% 50%, #131b2e 0%, #090c14 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    #viz-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .viz-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .viz-hud strong { color: var(--accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #42 · WEB AUDIO FFT VISUALIZER</span>
+      <h1>声波律动音频可视化特效</h1>
+      <p>点击播放内置电子合成鼓点，或开启设备麦克风拾音，观察声波频谱柱、环形星环与示波器实时跳动</p>
+    </header>
+
+    <!-- 音源与视觉形态控制栏 -->
+    <div class="controls">
+      <button class="audio-btn" id="synth-btn">▶ 播放内置电子节拍</button>
+      <button class="mic-btn" id="mic-btn">🎤 开启麦克风实时拾音</button>
+      <button class="mode-btn active" data-viz="bars">1. 镜像霓虹频谱柱</button>
+      <button class="mode-btn" data-viz="ring">2. 赛博星环脉冲音浪</button>
+      <button class="mode-btn" data-viz="wave">3. 双通道动态示波器</button>
+    </div>
+
+    <!-- 音浪可视化主舞台 -->
+    <div class="viz-stage" id="viz-stage">
+      <div class="viz-hud">
+        <span>SOURCE: <strong id="source-hud">STANDBY (IDLE WAVE)</strong></span>
+        <span id="bass-hud">BASS ENERGY: 0% · FFT: 256</span>
+      </div>
+      <canvas id="viz-canvas"></canvas>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>实时快速傅里叶变换 (FFT)</h3>
+        <p>利用 Web Audio API 的 AnalyserNode 将时域声波信号实时拆解为 128 组不同频率的能量柱，低频驱动圆环扩张，高频驱动细节跳动。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>内置多轨电子合成器鼓机</h3>
+        <p>零外部 MP3 文件依赖，纯代码实时合成底鼓（Kick）、军鼓（Snare）、踩镲（Hi-Hat）与低音贝斯旋律序列。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>支持外接麦克风实时拾音</h3>
+        <p>一键调用 navigator.mediaDevices.getUserMedia 接入环境声音或播放的音乐，在本地浏览器内完成零延迟声学可视化。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('viz-stage');
+    const canvas = document.getElementById('viz-canvas');
+    const ctx = canvas.getContext('2d');
+    const synthBtn = document.getElementById('synth-btn');
+    const micBtn = document.getElementById('mic-btn');
+    const sourceHud = document.getElementById('source-hud');
+    const bassHud = document.getElementById('bass-hud');
+
+    let width = 0;
+    let height = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = stage.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // ================= 1. Web Audio 引擎与分析器初始化 =================
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let timeData = null;
+
+    let isSynthPlaying = false;
+    let synthTimer = null;
+    let stepIndex = 0;
+
+    let isMicActive = false;
+    let micStream = null;
+    let micSource = null;
+
+    function initAudioEngine() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.82;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.frequencyBinCount);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // 合成底鼓 (Kick)
+    function triggerKick(now) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.16);
+      gain.gain.setValueAtTime(0.75, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(analyser);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    }
+
+    // 合成清脆踩镲 (Hi-Hat)
+    function triggerHat(now, open = false) {
+      const dur = open ? 0.12 : 0.04;
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(6500, now);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(open ? 0.16 : 0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(analyser);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    // 合成迷幻电子合成器旋律 (Arp Bass)
+    function triggerBassNote(now, freq) {
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(980, now);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(analyser);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    // 16 步进电子鼓机循环
+    const BASS_NOTES = new Array(110, 110, 130.8, 146.8, 110, 164.8, 146.8, 130.8);
+
+    function startSynthLoop() {
+      initAudioEngine();
+      stopMic();
+      isSynthPlaying = true;
+      synthBtn.textContent = '⏹ 停止内置电子节拍';
+      synthBtn.classList.add('is-playing');
+      sourceHud.textContent = 'SYNTH DRUM MACHINE (128 BPM)';
+
+      stepIndex = 0;
+      synthTimer = setInterval(() => {
+        if (!isSynthPlaying) return;
+        const now = audioCtx.currentTime;
+        if (stepIndex % 4 === 0) triggerKick(now);
+        triggerHat(now, stepIndex % 4 === 2);
+        if (stepIndex % 2 === 0) {
+          const note = BASS_NOTES[(stepIndex / 2) % BASS_NOTES.length];
+          triggerBassNote(now, note);
+        }
+        stepIndex = (stepIndex + 1) % 16;
+      }, 118);
+    }
+
+    function stopSynthLoop() {
+      isSynthPlaying = false;
+      clearInterval(synthTimer);
+      synthBtn.textContent = '▶ 播放内置电子节拍';
+      synthBtn.classList.remove('is-playing');
+      if (!isMicActive) sourceHud.textContent = 'STANDBY (IDLE WAVE)';
+    }
+
+    synthBtn.addEventListener('click', () => {
+      if (isSynthPlaying) stopSynthLoop();
+      else startSynthLoop();
+    });
+
+    // 麦克风实时拾音开关
+    async function toggleMic() {
+      if (isMicActive) {
+        stopMic();
+        return;
+      }
+      try {
+        initAudioEngine();
+        stopSynthLoop();
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micSource = audioCtx.createMediaStreamSource(micStream);
+        micSource.connect(analyser);
+        isMicActive = true;
+        micBtn.textContent = '🎤 麦克风拾音中（点击关闭）';
+        micBtn.classList.add('is-active');
+        sourceHud.textContent = 'LIVE MICROPHONE INPUT';
+      } catch (err) {
+        sourceHud.textContent = 'MIC PERMISSION DENIED';
+      }
+    }
+
+    function stopMic() {
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+      }
+      if (micSource) {
+        micSource.disconnect();
+        micSource = null;
+      }
+      isMicActive = false;
+      micBtn.textContent = '🎤 开启麦克风实时拾音';
+      micBtn.classList.remove('is-active');
+      if (!isSynthPlaying) sourceHud.textContent = 'STANDBY (IDLE WAVE)';
+    }
+
+    micBtn.addEventListener('click', toggleMic);
+    // ================= 2. 频谱可视化主渲染循环 =================
+    let currentViz = 'bars';
+    let idlePhase = 0;
+
+    // 即使未播放音频时也生成优雅的呼吸待机频谱，确保画面始终灵动
+    const fallbackFreq = new Uint8Array(128);
+    const fallbackTime = new Uint8Array(128);
+
+    function sampleAudioData() {
+      idlePhase += 0.045;
+      if (analyser && (isSynthPlaying || isMicActive)) {
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(timeData);
+        return { freq: freqData, time: timeData };
+      }
+
+      for (let i = 0; i < 128; i++) {
+        const wave = Math.sin(idlePhase + i * 0.14) * 0.5 + 0.5;
+        const envelope = Math.exp(-i * 0.025);
+        fallbackFreq[i] = Math.floor((24 + wave * 68) * envelope);
+        fallbackTime[i] = Math.floor(128 + Math.sin(idlePhase * 1.6 + i * 0.18) * 26 * envelope);
+      }
+      return { freq: fallbackFreq, time: fallbackTime };
+    }
+
+    function renderVisualizer() {
+      ctx.clearRect(0, 0, width, height);
+      const { freq, time } = sampleAudioData();
+
+      // 计算低频能量均值 (0 ~ 1)
+      let bassSum = 0;
+      for (let i = 0; i < 12; i++) bassSum += freq[i];
+      const bassRatio = bassSum / (12 * 255);
+      bassHud.textContent = `BASS ENERGY: ${Math.round(bassRatio * 100)}% · FFT: 256`;
+
+      if (currentViz === 'bars') {
+        // 1. 镜像霓虹频谱柱
+        const barCount = 64;
+        const totalGap = barCount * 4;
+        const barW = Math.max(3, (width - 80 - totalGap) / barCount);
+        const startX = (width - (barW + 4) * barCount) / 2;
+        const midY = height * 0.5;
+
+        const grad = ctx.createLinearGradient(0, midY - 140, 0, midY + 140);
+        grad.addColorStop(0, '#f472b6');
+        grad.addColorStop(0.5, '#38bdf8');
+        grad.addColorStop(1, '#a855f7');
+        ctx.fillStyle = grad;
+
+        for (let i = 0; i < barCount; i++) {
+          const val = freq[i] / 255;
+          const barH = Math.max(4, val * (height * 0.42));
+          const bx = startX + i * (barW + 4);
+
+          ctx.beginPath();
+          ctx.roundRect(bx, midY - barH, barW, barH * 2, barW * 0.5);
+          ctx.fill();
+        }
+      } else if (currentViz === 'ring') {
+        // 2. 赛博星环脉冲音浪
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const baseR = 72 + bassRatio * 34;
+
+        // 中心重低音脉冲光晕
+        const glow = ctx.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR * 1.9);
+        glow.addColorStop(0, `rgba(56, 189, 248, ${0.18 + bassRatio * 0.35})`);
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        const spokeCount = 80;
+        for (let i = 0; i < spokeCount; i++) {
+          const angle = (i / spokeCount) * Math.PI * 2 - Math.PI / 2;
+          const val = freq[i % 96] / 255;
+          const spikeLen = 6 + val * 85;
+
+          const x1 = cx + Math.cos(angle) * baseR;
+          const y1 = cy + Math.sin(angle) * baseR;
+          const x2 = cx + Math.cos(angle) * (baseR + spikeLen);
+          const y2 = cy + Math.sin(angle) * (baseR + spikeLen);
+
+          ctx.strokeStyle = i % 2 === 0 ? '#38bdf8' : '#f472b6';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+
+        // 内圈发光环
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR - 4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (currentViz === 'wave') {
+        // 3. 双通道动态示波器
+        const midY = height * 0.5;
+        const sliceW = (width - 80) / time.length;
+
+        // 主青色波形
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i < time.length; i++) {
+          const v = (time[i] - 128) / 128;
+          const x = 40 + i * sliceW;
+          const y = midY + v * (height * 0.38);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 镜像品红副波形
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < time.length; i++) {
+          const v = (time[i] - 128) / 128;
+          const x = 40 + i * sliceW;
+          const y = midY - v * (height * 0.26);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(renderVisualizer);
+    }
+
+    requestAnimationFrame(renderVisualizer);
+
+    // 切换三种频谱形态
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentViz = btn.getAttribute('data-viz');
+      });
+    });
+  </script>
+</body>
+</html>

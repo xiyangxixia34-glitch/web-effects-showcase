@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 旋转标签云与魔方特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    /* 形态切换栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #07090f; border-color: var(--accent); }
+
+    /* ================= 3D 交互舞台 ================= */
+    .stage-3d {
+      position: relative;
+      width: 100%;
+      height: 430px;
+      background: radial-gradient(circle at 50% 50%, #141c30 0%, #0a0d16 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .stage-3d:active { cursor: grabbing; }
+
+    .stage-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* --- 形态 1：3D 球形标签云容器 --- */
+    .cloud-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cloud-container.active { display: flex; }
+
+    .tag-node {
+      position: absolute;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(18, 24, 38, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      will-change: transform, opacity;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .tag-node:hover {
+      background: var(--accent) !important;
+      color: #07090f !important;
+      border-color: #ffffff !important;
+      z-index: 999 !important;
+    }
+
+    /* --- 形态 2：3D 立体魔方容器 --- */
+    .cube-scene {
+      display: none;
+      width: 210px;
+      height: 210px;
+      perspective: 900px;
+    }
+
+    .cube-scene.active { display: block; }
+
+    .cube-body {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .cube-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 900;
+      box-shadow: inset 0 0 32px rgba(255, 255, 255, 0.12);
+    }
+
+    .cube-face span { font-size: 38px; }
+    .cube-face strong { font-family: monospace; font-size: 14px; letter-spacing: 1px; }
+
+    .face-front  { background: rgba(56, 189, 248, 0.24); transform: rotateY(0deg) translateZ(105px); }
+    .face-back   { background: rgba(168, 85, 247, 0.24); transform: rotateY(180deg) translateZ(105px); }
+    .face-right  { background: rgba(244, 114, 182, 0.24); transform: rotateY(90deg) translateZ(105px); }
+    .face-left   { background: rgba(52, 211, 153, 0.24); transform: rotateY(-90deg) translateZ(105px); }
+    .face-top    { background: rgba(250, 204, 21, 0.24); transform: rotateX(90deg) translateZ(105px); }
+    .face-bottom { background: rgba(251, 146, 60, 0.24); transform: rotateX(-90deg) translateZ(105px); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #36 · 3D TAG SPHERE & INTERACTIVE CUBE</span>
+      <h1>3D 旋转标签云与立体魔方</h1>
+      <p>在舞台内按住鼠标任意方向拖拽旋转，松手后体验惯性滑行与前后景深虚化</p>
+    </header>
+
+    <!-- 立体形态切换栏 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-shape="cloud">1. 3D 球形技术标签云 (Tag Sphere)</button>
+      <button class="mode-btn" data-shape="cube">2. 3D 玻璃六面体魔方 (3D Cube)</button>
+    </div>
+
+    <!-- 3D 交互舞台 -->
+    <div class="stage-3d" id="stage-3d">
+      <div class="stage-hud">
+        <span>DRAG TO ROTATE · INERTIA ENABLED</span>
+        <span id="angle-hud">VEL: AUTO SPIN</span>
+      </div>
+
+      <!-- 形态 1：3D 球形标签云 -->
+      <div class="cloud-container active" id="cloud-container"></div>
+
+      <!-- 形态 2：3D 六面体魔方 -->
+      <div class="cube-scene" id="cube-scene">
+        <div class="cube-body" id="cube-body">
+          <div class="cube-face face-front"><span>⚡</span><strong>FRONT · JS</strong></div>
+          <div class="cube-face face-back"><span>🎨</span><strong>BACK · CSS3</strong></div>
+          <div class="cube-face face-right"><span>🚀</span><strong>RIGHT · WEBGL</strong></div>
+          <div class="cube-face face-left"><span>🔮</span><strong>LEFT · SVG</strong></div>
+          <div class="cube-face face-top"><span>🧊</span><strong>TOP · 3D</strong></div>
+          <div class="cube-face face-bottom"><span>✨</span><strong>BOTTOM · UI</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>球面斐波那契均匀分布</h3>
+        <p>利用黄金角（Golden Angle ≈ 2.39996 rad）在三维球面上均匀生成 28 个技能标签顶点，避免两极扎堆重叠。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>Z 轴景深缩放与层级排序</h3>
+        <p>实时计算每个标签旋转后的 Z 轴深度，前排标签放大至 1.15 倍并完全不透明，后排标签缩小并淡化至 25% 营造立体纵深。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>拖拽惯性角速度阻尼</h3>
+        <p>按住鼠标拖动时直接同步旋转角速度，松手后施加 0.96 惯性衰减系数平滑滑行，随后无缝回归巡航自转。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage3d = document.getElementById('stage-3d');
+    const cloudContainer = document.getElementById('cloud-container');
+    const cubeScene = document.getElementById('cube-scene');
+    const cubeBody = document.getElementById('cube-body');
+    const angleHud = document.getElementById('angle-hud');
+
+    const TAG_LIST = [
+      'JavaScript', 'TypeScript', 'React', 'Vue 3', 'Next.js',
+      'WebGL', 'Three.js', 'CSS3 3D', 'Canvas 2D', 'SVG Morph',
+      'GSAP', 'Tailwind', 'Web Audio', 'Shaders', 'Parallax',
+      'Glassmorphism', 'Neumorphism', 'Physics 2D', 'Particles', 'Micro-UI',
+      'HTML5', 'Node.js', 'Vite', 'Animation', '60 FPS',
+      'Bezier Curve', 'Quaternion', 'Raycast'
+    ];
+
+    const RADIUS = 158;
+    const tagNodes = [];
+
+    // 1. 使用斐波那契球面分布算法生成均匀 3D 坐标
+    function initTagCloud() {
+      const count = TAG_LIST.length;
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+      TAG_LIST.forEach((text, i) => {
+        const y = 1 - (i / (count - 1)) * 2; // y 从 +1 到 -1
+        const radiusAtY = Math.sqrt(1 - y * y);
+        const theta = goldenAngle * i;
+
+        const x = Math.cos(theta) * radiusAtY;
+        const z = Math.sin(theta) * radiusAtY;
+
+        const el = document.createElement('div');
+        el.className = 'tag-node';
+        el.textContent = text;
+        cloudContainer.appendChild(el);
+
+        tagNodes.push({
+          el,
+          x: x * RADIUS,
+          y: y * RADIUS,
+          z: z * RADIUS
+        });
+      });
+    }
+
+    initTagCloud();
+    // 旋转角速度与状态变量
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    let velX = 0.004; // 绕 Y 轴角速度（左右旋转）
+    let velY = 0.002; // 绕 X 轴角速度（上下旋转）
+
+    // 魔方累计欧拉角（度数）
+    let cubeRotX = -18;
+    let cubeRotY = 28;
+
+    let currentShape = 'cloud';
+
+    // 2. 监听指针拖拽拨动旋转
+    stage3d.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      stage3d.setPointerCapture(e.pointerId);
+      angleHud.textContent = 'STATE: DRAGGING';
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      velX = dx * 0.0055;
+      velY = -dy * 0.0055;
+    });
+
+    function stopDrag() {
+      if (!isDragging) return;
+      isDragging = false;
+      angleHud.textContent = 'STATE: INERTIA GLIDE';
+    }
+
+    window.addEventListener('pointerup', stopDrag);
+    window.addEventListener('pointercancel', stopDrag);
+
+    // 3. 3D 渲染主循环（球体逐点矩阵旋转 + 魔方同步惯性旋转）
+    function animate3D() {
+      // 松手后角速度平滑阻尼衰减，逐步回归悠闲自转
+      if (!isDragging) {
+        velX = velX * 0.96 + 0.0035 * 0.04;
+        velY = velY * 0.96 + 0.0012 * 0.04;
+      }
+
+      if (currentShape === 'cloud') {
+        const sinY = Math.sin(velX);
+        const cosY = Math.cos(velX);
+        const sinX = Math.sin(velY);
+        const cosX = Math.cos(velY);
+
+        for (let i = 0; i < tagNodes.length; i++) {
+          const node = tagNodes[i];
+
+          // 绕 Y 轴旋转
+          const x1 = node.x * cosY - node.z * sinY;
+          const z1 = node.z * cosY + node.x * sinY;
+
+          // 绕 X 轴旋转
+          const y2 = node.y * cosX - z1 * sinX;
+          const z2 = z1 * cosX + node.y * sinX;
+
+          node.x = x1;
+          node.y = y2;
+          node.z = z2;
+
+          // 计算透视缩放与前后景深透明度
+          const focalLength = 420;
+          const scale = focalLength / (focalLength - z2);
+          const depthRatio = (z2 + RADIUS) / (RADIUS * 2); // 0(最远) ~ 1(最近)
+          const alpha = 0.22 + depthRatio * 0.78;
+
+          node.el.style.transform = `translate3d(${x1}px, ${y2}px, 0) scale(${scale.toFixed(3)})`;
+          node.el.style.opacity = alpha.toFixed(3);
+          node.el.style.zIndex = Math.round(z2 + RADIUS);
+        }
+      } else {
+        // 同步驱动 3D 魔方旋转
+        cubeRotY += (velX * 180) / Math.PI;
+        cubeRotX += (velY * 180) / Math.PI;
+        cubeBody.style.transform = `rotateX(${cubeRotX.toFixed(2)}deg) rotateY(${cubeRotY.toFixed(2)}deg)`;
+      }
+
+      requestAnimationFrame(animate3D);
+    }
+
+    requestAnimationFrame(animate3D);
+
+    // 4. 切换 3D 球形标签云与 3D 魔方
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentShape = btn.getAttribute('data-shape');
+
+        cloudContainer.classList.toggle('active', currentShape === 'cloud');
+        cubeScene.classList.toggle('active', currentShape === 'cube');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>前后对比滑块特效 (Before / After Slider) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --split: 50%;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    /* 场景切换栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #07090f; border-color: var(--accent); }
+
+    /* ================= 对比滑块主舞台 ================= */
+    .compare-stage {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    /* 底层（右侧：AFTER 完整展示）与顶层（左侧：BEFORE 通过 clip-path 裁切） */
+    .layer-view {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .layer-before {
+      z-index: 2;
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+      will-change: clip-path;
+    }
+
+    .layer-after {
+      z-index: 1;
+    }
+
+    /* 四角状态标签 */
+    .corner-tag {
+      position: absolute;
+      top: 18px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .tag-left {
+      left: 18px;
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .tag-right {
+      right: 18px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #ffffff;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+    }
+
+    /* 中央可拖拽分割线与手柄 */
+    .split-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split);
+      width: 3px;
+      background: #ffffff;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.9), 0 0 6px rgba(0, 0, 0, 0.8);
+    }
+
+    .handle-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #07090f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .compare-stage:active .handle-knob {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+
+    /* ================= 三套内置高反差对比画面样式 ================= */
+    .art-scene {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 场景 1：黑白素描原始画面 vs 赛博霓虹全彩渲染 */
+    .scene-neon-before {
+      background: #0d1017;
+      background-image: linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .scene-neon-after {
+      background: radial-gradient(circle at 50% 45%, #1e1b4b 0%, #090d1e 65%, #05070d 100%);
+      background-image: radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.35), transparent 60%),
+                        linear-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(56, 189, 248, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
+    }
+
+    .mock-ui-card {
+      width: 340px;
+      padding: 28px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .scene-neon-before .mock-ui-card {
+      background: transparent;
+      border: 2px dashed #475569;
+      color: #64748b;
+    }
+
+    .scene-neon-after .mock-ui-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
+      border: 2px solid #38bdf8;
+      box-shadow: 0 20px 50px rgba(56, 189, 248, 0.35), inset 0 0 24px rgba(168, 85, 247, 0.25);
+      color: #ffffff;
+    }
+
+    .mock-pill {
+      align-self: flex-start;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .scene-neon-before .mock-pill { border: 1px solid #475569; color: #64748b; }
+    .scene-neon-after .mock-pill { background: linear-gradient(90deg, #38bdf8, #f472b6); color: #07090f; }
+
+    .mock-btn {
+      margin-top: 6px;
+      padding: 11px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .scene-neon-before .mock-btn { border: 1.5px dashed #475569; color: #64748b; }
+    .scene-neon-after .mock-btn { background: #38bdf8; color: #07090f; box-shadow: 0 8px 20px rgba(56, 189, 248, 0.45); }
+
+    /* 场景 2：复古黑白胶片 vs 高饱和 HDR 极光 */
+    .scene-color-base {
+      background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 48%, #f43f5e 100%);
+    }
+
+    .scene-color-before {
+      filter: grayscale(100%) contrast(0.85) brightness(0.75);
+    }
+
+    .scene-color-after {
+      filter: saturate(145%) contrast(1.12);
+    }
+
+    .orb-cluster {
+      position: relative;
+      width: 300px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    /* 场景 3：毛玻璃滤镜关闭 vs 开启 */
+    .scene-glass-bg {
+      background: radial-gradient(circle at 28% 35%, #f43f5e 0%, transparent 45%),
+                  radial-gradient(circle at 72% 65%, #38bdf8 0%, transparent 48%),
+                  radial-gradient(circle at 50% 50%, #a855f7 0%, #090d16 75%);
+    }
+
+    .glass-panel-demo {
+      width: 360px;
+      padding: 30px;
+      border-radius: 22px;
+      text-align: center;
+    }
+
+    .glass-off {
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .glass-on {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #41 · BEFORE / AFTER COMPARISON SLIDER</span>
+      <h1>前后对比滑块特效</h1>
+      <p>左右拖动中央分割线（或点击画面任意位置、按键盘左右方向键），直观对比特效开启前后的视觉差异</p>
+    </header>
+
+    <!-- 三套对比场景切换栏 -->
+    <div class="controls">
+      <button class="mode-btn active" data-preset="wireframe">1. 线框草图 VS 赛博霓虹渲染</button>
+      <button class="mode-btn" data-preset="hdr">2. 黑白灰阶 VS 高饱和 HDR 色彩</button>
+      <button class="mode-btn" data-preset="glass">3. 不透明卡片 VS 毛玻璃通透滤镜</button>
+    </div>
+
+    <!-- 对比滑块主舞台 -->
+    <div class="compare-stage" id="compare-stage" tabindex="0">
+      <div class="corner-tag tag-left" id="tag-left">BEFORE · 线框线稿</div>
+      <div class="corner-tag tag-right" id="tag-right">AFTER · 赛博全彩渲染</div>
+
+      <!-- 左侧覆盖层（通过 clip-path 动态裁切右侧） -->
+      <div class="layer-view layer-before" id="layer-before"></div>
+
+      <!-- 右侧底层（100% 完整铺满作为基准） -->
+      <div class="layer-view layer-after" id="layer-after"></div>
+
+      <!-- 中央分割线与拖拽圆钮 -->
+      <div class="split-handle" id="split-handle">
+        <div class="handle-knob">◀▶</div>
+      </div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>CSS clip-path 零拉伸裁切</h3>
+        <p>利用 clip-path: inset(0 calc(100% - var(--split)) 0 0) 对上层画面进行纯视觉窗口裁切，左右两层元素始终保持 100% 宽度，拖动时画面绝不挤压变形。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>单 CSS 变量硬件同步驱动</h3>
+        <p>分割线位置与上层裁切边界共同绑定同一个 CSS 自定义属性 --split，指针滑动时仅更新单个百分比变量即可实现 60FPS 零延迟同步。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>全设备输入无障碍兼容</h3>
+        <p>完整支持 Pointer Events（鼠标拖拽 + 触屏滑动）、点击任意坐标瞬移分割线，以及键盘左右方向键 2% 步进微调。</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const stage = document.getElementById('compare-stage');
+    const layerBefore = document.getElementById('layer-before');
+    const layerAfter = document.getElementById('layer-after');
+    const tagLeft = document.getElementById('tag-left');
+    const tagRight = document.getElementById('tag-right');
+
+    // 三套高反差前后对比场景模板
+    const PRESETS = {
+      wireframe: {
+        leftTag: 'BEFORE · 线框线稿',
+        rightTag: 'AFTER · 赛博全彩渲染',
+        beforeHTML: `
+          <div class="art-scene scene-neon-before">
+            <div class="mock-ui-card">
+              <span class="mock-pill">WIREFRAME // DRAFT</span>
+              <h2 style="font-size:1.35rem;">UI 组件视觉渲染对比</h2>
+              <p style="font-size:0.86rem;line-height:1.5;">拖动分割线向左侧滑动，实时揭开底层高光渐变、霓虹边框与景深阴影特效。</p>
+              <div class="mock-btn">INTERACTIVE BUTTON</div>
+            </div>
+          </div>
+        `,
+        afterHTML: `
+          <div class="art-scene scene-neon-after">
+            <div class="mock-ui-card">
+              <span class="mock-pill">NEON SHADER // FINAL</span>
+              <h2 style="font-size:1.35rem;">UI 组件视觉渲染对比</h2>
+              <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;">拖动分割线向左侧滑动，实时揭开底层高光渐变、霓虹边框与景深阴影特效。</p>
+              <div class="mock-btn">INTERACTIVE BUTTON</div>
+            </div>
+          </div>
+        `
+      },
+      hdr: {
+        leftTag: 'BEFORE · 黑白灰阶底片',
+        rightTag: 'AFTER · 高饱和 HDR 色彩',
+        beforeHTML: `
+          <div class="art-scene scene-color-base scene-color-before">
+            <div class="orb-cluster">
+              <div class="orb" style="width:150px;height:150px;background:#facc15;left:20px;top:15px;"></div>
+              <div class="orb" style="width:130px;height:130px;background:#38bdf8;right:25px;bottom:15px;"></div>
+              <h2 style="position:relative;z-index:2;font-size:1.6rem;text-shadow:0 4px 16px rgba(0,0,0,0.6);">HDR 色彩增强</h2>
+            </div>
+          </div>
+        `,
+        afterHTML: `
+          <div class="art-scene scene-color-base scene-color-after">
+            <div class="orb-cluster">
+              <div class="orb" style="width:150px;height:150px;background:#facc15;left:20px;top:15px;box-shadow:0 0 40px #facc15;"></div>
+              <div class="orb" style="width:130px;height:130px;background:#38bdf8;right:25px;bottom:15px;box-shadow:0 0 40px #38bdf8;"></div>
+              <h2 style="position:relative;z-index:2;font-size:1.6rem;text-shadow:0 4px 16px rgba(0,0,0,0.6);">HDR 色彩增强</h2>
+            </div>
+          </div>
+        `
+      },
+      glass: {
+        leftTag: 'BEFORE · 实心不透明卡片',
+        rightTag: 'AFTER · 毛玻璃透光滤镜',
+        beforeHTML: `
+          <div class="art-scene scene-glass-bg">
+            <div class="glass-panel-demo glass-off">
+              <h2 style="font-size:1.35rem;margin-bottom:8px;">Backdrop-Filter 磨砂</h2>
+              <p style="font-size:0.86rem;color:#94a3b8;line-height:1.5;">实心背景完全遮挡了后方的绚丽光斑，缺乏空间层次感。</p>
+            </div>
+          </div>
+        `,
+        afterHTML: `
+          <div class="art-scene scene-glass-bg">
+            <div class="glass-panel-demo glass-on">
+              <h2 style="font-size:1.35rem;margin-bottom:8px;">Backdrop-Filter 磨砂</h2>
+              <p style="font-size:0.86rem;color:#f1f5f9;line-height:1.5;">开启 22px 高斯模糊与 160% 饱和度增益，后方流光柔和透出。</p>
+            </div>
+          </div>
+        `
+      }
+    };
+
+    function applyPreset(key) {
+      const data = PRESETS[key];
+      tagLeft.textContent = data.leftTag;
+      tagRight.textContent = data.rightTag;
+      layerBefore.innerHTML = data.beforeHTML;
+      layerAfter.innerHTML = data.afterHTML;
+    }
+
+    applyPreset('wireframe');
+
+    // ================= 拖拽、点击瞬移与键盘方向键控制 =================
+    let currentPercent = 50;
+    let isDragging = false;
+
+    function updateSplitPercent(pct) {
+      currentPercent = Math.max(0, Math.min(100, pct));
+      document.documentElement.style.setProperty('--split', `${currentPercent.toFixed(2)}%`);
+    }
+
+    function updateFromClientX(clientX) {
+      const rect = stage.getBoundingClientRect();
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      updateSplitPercent(pct);
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      stage.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      updateFromClientX(e.clientX);
+    });
+
+    function stopDrag() {
+      isDragging = false;
+    }
+    window.addEventListener('pointerup', stopDrag);
+    window.addEventListener('pointercancel', stopDrag);
+
+    // 键盘左右方向键微调分割线
+    stage.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        updateSplitPercent(currentPercent - 2.5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        updateSplitPercent(currentPercent + 2.5);
+      }
+    });
+
+    // 切换三套对比场景
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyPreset(btn.getAttribute('data-preset'));
+        updateSplitPercent(50);
+      });
+    });
+  </script>
+</body>
+</html>

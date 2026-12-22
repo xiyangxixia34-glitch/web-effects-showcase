@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赛博故障风特效 (Glitch Effect) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #08090d;
+      --card: #11141d;
+      --border: #222838;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #00f0ff;
+      --pink: #ff0055;
+      --yellow: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 轻微 CRT 扫描线氛围层 */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.18) 0px,
+        rgba(0, 0, 0, 0.18) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 0, 85, 0.14);
+      color: var(--pink);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(255, 0, 85, 0.4);
+      font-family: monospace;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 控制栏与自定义输入 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .custom-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      width: 220px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .custom-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--cyan);
+    }
+
+    .mode-btn.active {
+      background: var(--cyan);
+      color: #08090d;
+      border-color: var(--cyan);
+      font-weight: 800;
+    }
+
+    /* ================= 核心赛博故障展示舞台 ================= */
+    .glitch-stage {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0, 240, 255, 0.06), transparent 70%),
+        #06070a;
+      overflow: hidden;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      user-select: none;
+    }
+
+    /* 故障主文字本体 */
+    .glitch-text {
+      position: relative;
+      font-size: clamp(2.8rem, 7.5vw, 5.4rem);
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: #ffffff;
+      text-transform: uppercase;
+      line-height: 1.1;
+      text-align: center;
+    }
+
+    /* 双重伪元素副本：分别承担青色（Cyan）与洋红（Pink）通道撕裂 */
+    .glitch-text::before,
+    .glitch-text::after {
+      content: attr(data-text);
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #06070a;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .glitch-text::before {
+      left: 3px;
+      text-shadow: -3px 0 var(--pink);
+      clip-path: inset(0 0 0 0);
+    }
+
+    .glitch-text::after {
+      left: -3px;
+      text-shadow: 3px 0 var(--cyan);
+      clip-path: inset(0 0 0 0);
+    }
+
+    /* 模式 1：默认周期故障 */
+    .glitch-stage.mode-normal .glitch-text {
+      animation: main-skew 3.5s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-normal .glitch-text::before {
+      animation: glitch-slice-1 2.4s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-normal .glitch-text::after {
+      animation: glitch-slice-2 1.9s infinite linear alternate-reverse;
+    }
+
+    /* 模式 2：狂暴超载高压故障 */
+    .glitch-stage.mode-overdrive .glitch-text {
+      animation: main-skew 0.6s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-overdrive .glitch-text::before {
+      left: 6px;
+      text-shadow: -5px 0 var(--pink), 2px 0 var(--yellow);
+      animation: glitch-slice-1 0.45s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-overdrive .glitch-text::after {
+      left: -6px;
+      text-shadow: 5px 0 var(--cyan);
+      animation: glitch-slice-2 0.38s infinite linear alternate-reverse;
+    }
+
+    /* 模式 3：仅悬停时触发故障 */
+    .glitch-stage.mode-hover .glitch-text::before,
+    .glitch-stage.mode-hover .glitch-text::after {
+      display: none;
+    }
+    .glitch-stage.mode-hover:hover .glitch-text {
+      animation: main-skew 0.7s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-hover:hover .glitch-text::before {
+      display: block;
+      animation: glitch-slice-1 0.55s infinite linear alternate-reverse;
+    }
+    .glitch-stage.mode-hover:hover .glitch-text::after {
+      display: block;
+      animation: glitch-slice-2 0.48s infinite linear alternate-reverse;
+    }
+
+    .stage-hint {
+      margin-top: 18px;
+      font-family: monospace;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--muted);
+    }
+
+    /* 切片撕裂关键帧动画 */
+    @keyframes glitch-slice-1 {
+      0% { clip-path: inset(12% 0 76% 0); transform: translate(-4px, -1px); }
+      15% { clip-path: inset(58% 0 22% 0); transform: translate(4px, 1px); }
+      30% { clip-path: inset(82% 0 4% 0); transform: translate(-3px, 0); }
+      45% { clip-path: inset(25% 0 60% 0); transform: translate(5px, -2px); }
+      60% { clip-path: inset(5% 0 85% 0); transform: translate(-4px, 2px); }
+      75% { clip-path: inset(44% 0 38% 0); transform: translate(3px, 0); }
+      100% { clip-path: inset(70% 0 12% 0); transform: translate(-2px, 1px); }
+    }
+
+    @keyframes glitch-slice-2 {
+      0% { clip-path: inset(68% 0 14% 0); transform: translate(4px, 1px); }
+      20% { clip-path: inset(18% 0 65% 0); transform: translate(-5px, -1px); }
+      40% { clip-path: inset(48% 0 34% 0); transform: translate(3px, 2px); }
+      60% { clip-path: inset(86% 0 2% 0); transform: translate(-4px, 0); }
+      80% { clip-path: inset(8% 0 78% 0); transform: translate(5px, -2px); }
+      100% { clip-path: inset(34% 0 46% 0); transform: translate(-3px, 1px); }
+    }
+
+    @keyframes main-skew {
+      0%, 88%, 100% { transform: skew(0deg); }
+      90% { transform: skew(4deg); }
+      93% { transform: skew(-5deg); }
+      96% { transform: skew(2deg); }
+    }
+
+    /* 底部静态原理说明卡片 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 160px;
+      user-select: none;
+    }
+
+    .info-box h3 {
+      font-size: 1.06rem;
+      margin-bottom: 8px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.87rem;
+      line-height: 1.5;
+    }
+
+    .card-tag {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--cyan);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #10 · CYBER GLITCH TYPOGRAPHY</span>
+      <h1>赛博故障风文字特效</h1>
+      <p>支持输入自定义标语实时生成 RGB 通道分离与水平切片撕裂效果</p>
+    </header>
+
+    <!-- 自定义文字输入与故障强度切换 -->
+    <div class="controls">
+      <input type="text" id="glitch-input" class="custom-input" placeholder="输入自定义标题测试..." maxlength="18" />
+      <button class="mode-btn active" data-mode="mode-normal">1. 周期电子干扰</button>
+      <button class="mode-btn" data-mode="mode-overdrive">2. 狂暴高压过载</button>
+      <button class="mode-btn" data-mode="mode-hover">3. 仅悬停触发</button>
+    </div>
+
+    <!-- 核心赛博故障舞台 -->
+    <div class="glitch-stage mode-normal" id="glitch-stage">
+      <div class="glitch-text" id="glitch-target" data-text="CYBERPUNK 2077">CYBERPUNK 2077</div>
+      <div class="stage-hint" id="stage-hint">[ SIGNAL INTERFERENCE · RGB CHANNEL SPLIT ]</div>
+    </div>
+
+    <!-- 纯静态原理说明框 -->
+    <div class="grid">
+      <div class="info-box">
+        <div>
+          <h3>双重伪元素文本镜像</h3>
+          <p>通过 CSS attr(data-text) 读取标签属性生成两份完全重合的文字副本，分别着色为青色（Cyan）与洋红（Pink）。</p>
+        </div>
+        <span class="card-tag">::BEFORE & ::AFTER MIRROR</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>动态切片裁剪（clip-path）</h3>
+          <p>在关键帧动画中高频变化 inset() 矩形裁剪区域，仅露出一小条水平切片并向左右随机错位，模拟信号撕裂。</p>
+        </div>
+        <span class="card-tag">CLIP-PATH: INSET() SLICING</span>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <h3>零额外 DOM 纯合成层动画</h3>
+          <p>不拆分单个字母节点，整段动画完全运行在 CSS 合成器线程上，支持任意中英文与自定义字体即时渲染。</p>
+        </div>
+        <span class="card-tag">PURE CSS · ZERO DOM OVERHEAD</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('glitch-stage');
+    const target = document.getElementById('glitch-target');
+    const hint = document.getElementById('stage-hint');
+    const input = document.getElementById('glitch-input');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+
+    // 1. 实时同步输入文字到正文与伪元素 data-text 属性
+    input.addEventListener('input', () => {
+      const val = input.value.trim() || 'CYBERPUNK 2077';
+      target.textContent = val;
+      target.setAttribute('data-text', val);
+    });
+
+    // 2. 切换三种故障触发模式
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const mode = btn.getAttribute('data-mode');
+        stage.classList.remove('mode-normal', 'mode-overdrive', 'mode-hover');
+        stage.classList.add(mode);
+
+        if (mode === 'mode-hover') {
+          hint.textContent = '[ 将鼠标移入黑色舞台区域触发故障干扰 ]';
+        } else if (mode === 'mode-overdrive') {
+          hint.textContent = '[ WARNING · CRITICAL SIGNAL OVERLOAD ]';
+        } else {
+          hint.textContent = '[ SIGNAL INTERFERENCE · RGB CHANNEL SPLIT ]';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

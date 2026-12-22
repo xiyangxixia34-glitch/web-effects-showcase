@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>粘性液态吞噬与炸裂特效 (Gooey Effect) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #07090f; border-color: var(--accent); }
+
+    /* ================= 粘性液态融合舞台 ================= */
+    .gooey-stage {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: radial-gradient(circle at 50% 50%, #141a2b 0%, #0b0e17 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .stage-hud strong { color: var(--accent); }
+
+    /* 应用 SVG 粘性滤镜的容器 */
+    .gooey-filter-layer {
+      position: absolute;
+      inset: 0;
+      filter: url("#gooey-filter");
+      -webkit-filter: url("#gooey-filter");
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scene-panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scene-panel.active { display: flex; }
+
+    /* --- 场景 1：水银液滴吞噬与炸裂 --- */
+    .blob-dot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      background: #38bdf8;
+      will-change: transform, width, height;
+    }
+
+    /* 特殊不稳定炸裂物品（紫红脉冲高能球） */
+    .blob-dot.special-bomb {
+      background: #f43f5e;
+      animation: bombPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes bombPulse {
+      from { transform: translate3d(var(--bx), var(--by), 0) scale(0.85); }
+      to   { transform: translate3d(var(--bx), var(--by), 0) scale(1.22); }
+    }
+
+    .cursor-blob {
+      background: #38bdf8;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      transition: background-color 0.2s ease;
+    }
+
+    .cursor-blob.critical {
+      background: #f43f5e;
+    }
+
+    /* --- 场景 2：粘液放射状悬浮菜单 --- */
+    .goo-menu-wrap {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .goo-blob-btn {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #ec4899;
+      transform: translate3d(0, 0, 0) scale(0.7);
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .goo-blob-main {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #ec4899;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .goo-menu-wrap.is-open .goo-blob-main { transform: scale(0.92); }
+    .goo-menu-wrap.is-open .goo-blob-btn:nth-child(2) { transform: translate3d(-120px, -30px, 0) scale(1); }
+    .goo-menu-wrap.is-open .goo-blob-btn:nth-child(3) { transform: translate3d(-48px, -110px, 0) scale(1); }
+    .goo-menu-wrap.is-open .goo-blob-btn:nth-child(4) { transform: translate3d(48px, -110px, 0) scale(1); }
+    .goo-menu-wrap.is-open .goo-blob-btn:nth-child(5) { transform: translate3d(120px, -30px, 0) scale(1); }
+
+    .menu-ui-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .menu-ui-overlay.active { display: flex; }
+
+    .ui-main-trigger {
+      position: relative;
+      z-index: 10;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .menu-ui-overlay.is-open .ui-main-trigger { transform: rotate(45deg); }
+
+    .ui-sub-icon {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-size: 20px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 0, 0) scale(0.5);
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+    }
+
+    .menu-ui-overlay.is-open .ui-sub-icon { opacity: 1; pointer-events: auto; }
+    .menu-ui-overlay.is-open .ui-sub-icon:nth-child(2) { transform: translate3d(-120px, -30px, 0) scale(1); }
+    .menu-ui-overlay.is-open .ui-sub-icon:nth-child(3) { transform: translate3d(-48px, -110px, 0) scale(1); }
+    .menu-ui-overlay.is-open .ui-sub-icon:nth-child(4) { transform: translate3d(48px, -110px, 0) scale(1); }
+    .menu-ui-overlay.is-open .ui-sub-icon:nth-child(5) { transform: translate3d(120px, -30px, 0) scale(1); }
+
+    /* --- 场景 3：沸腾熔岩灯融球 --- */
+    .lava-ball {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      background: #a855f7;
+      will-change: transform;
+    }
+
+    .stage-tip {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <!-- 隐藏的 SVG 粘性液态融合滤镜 (高斯模糊 + Alpha 高对比度阈值锐化) -->
+  <svg width="0" height="0" style="position: absolute; pointer-events: none;">
+    <defs>
+      <filter id="gooey-filter">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur" />
+        <feColorMatrix in="blur" mode="matrix"
+          values="1 0 0 0 0
+                  0 1 0 0 0
+                  0 0 1 0 0
+                  0 0 0 22 -9" result="goo" />
+        <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #39 · GOOEY ABSORB & EXPLOSION</span>
+      <h1>粘性液态吞噬与炸裂特效</h1>
+      <p>操控水银主滴靠近并吞噬蓝色水滴使其不断融合膨胀；吞下闪烁的紫红色【高能炸裂因子】将触发全屏炸裂！</p>
+    </header>
+
+    <!-- 三种液态融合模式切换栏 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-scene="blobs">1. 水银吞噬膨胀与高能炸裂</button>
+      <button class="mode-btn" data-scene="menu">2. 粘液放射状悬浮菜单</button>
+      <button class="mode-btn" data-scene="lava">3. 沸腾熔岩灯融球对流</button>
+    </div>
+
+    <!-- 粘性液态融合主舞台 -->
+    <div class="gooey-stage" id="gooey-stage">
+      <!-- 顶部实时质量与吞噬计数状态栏 -->
+      <div class="stage-hud" id="blobs-hud">
+        <span>MAIN BLOB RADIUS: <strong id="radius-hud">36 PX</strong></span>
+        <span>ABSORBED: <strong id="score-hud">0</strong> · SPECIAL BOMB: <strong style="color:#f43f5e;">ACTIVE</strong></span>
+      </div>
+
+      <!-- 滤镜渲染层 -->
+      <div class="gooey-filter-layer">
+        <!-- 场景 1：水银吞噬与炸裂 -->
+        <div class="scene-panel active" id="scene-blobs">
+          <div class="blob-dot cursor-blob" id="cursor-blob"></div>
+        </div>
+
+        <!-- 场景 2：粘液菜单液滴底层 -->
+        <div class="scene-panel" id="scene-menu">
+          <div class="goo-menu-wrap" id="goo-menu-wrap">
+            <div class="goo-blob-main"></div>
+            <div class="goo-blob-btn"></div>
+            <div class="goo-blob-btn"></div>
+            <div class="goo-blob-btn"></div>
+            <div class="goo-blob-btn"></div>
+          </div>
+        </div>
+
+        <!-- 场景 3：熔岩灯融球 -->
+        <div class="scene-panel" id="scene-lava"></div>
+      </div>
+
+      <!-- 场景 2 清晰图标交互覆盖层 -->
+      <div class="menu-ui-overlay" id="menu-ui-overlay">
+        <button class="ui-main-trigger" id="menu-toggle-btn" title="点击展开/收起粘液菜单">+</button>
+        <button class="ui-sub-icon" title="分享">🔗</button>
+        <button class="ui-sub-icon" title="收藏">⭐</button>
+        <button class="ui-sub-icon" title="消息">💬</button>
+        <button class="ui-sub-icon" title="设置">⚙️</button>
+      </div>
+
+      <div class="stage-tip" id="stage-tip">[ 移动鼠标吞噬蓝色水滴融合成巨球 · 触碰紫红色脉冲炸弹触发大炸裂 ]</div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>面积守恒永久吞噬融合</h3>
+        <p>当主水银球靠近蓝色小水滴触发边缘拉丝后，判定触碰瞬间直接吸收小球，按面积公式 R = √(R² + r²) 真实增大体积且不再分离。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>高能炸弹触发飞溅裂变</h3>
+        <p>舞台上会周期性生成紫红色脉冲不稳定因子，主水银球将其吞噬后会短暂变红蓄力，随即炸裂成 26 颗高速四散的小液滴。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>SVG 高斯模糊阈值锐化</h3>
+        <p>所有飞溅出的液滴均处于同一个 feGaussianBlur + feColorMatrix 滤镜域内，碰撞与重新汇聚时自动拉丝融合。</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const stage = document.getElementById('gooey-stage');
+    const sceneBlobs = document.getElementById('scene-blobs');
+    const sceneMenu = document.getElementById('scene-menu');
+    const sceneLava = document.getElementById('scene-lava');
+    const cursorBlob = document.getElementById('cursor-blob');
+    const stageTip = document.getElementById('stage-tip');
+    const blobsHud = document.getElementById('blobs-hud');
+    const radiusHud = document.getElementById('radius-hud');
+    const scoreHud = document.getElementById('score-hud');
+
+    const gooMenuWrap = document.getElementById('goo-menu-wrap');
+    const menuUiOverlay = document.getElementById('menu-ui-overlay');
+    const menuToggleBtn = document.getElementById('menu-toggle-btn');
+
+    let currentScene = 'blobs';
+    let stageW = stage.clientWidth;
+    let stageH = stage.clientHeight;
+
+    window.addEventListener('resize', () => {
+      stageW = stage.clientWidth;
+      stageH = stage.clientHeight;
+    });
+
+    // ================= 1. 吞噬融合与高能炸裂物理状态 =================
+    const BASE_RADIUS = 36;
+    const MAX_RADIUS = 118;
+    let mainRadius = BASE_RADIUS;
+    let absorbedCount = 0;
+    let isExploding = false;
+
+    let drops = [];      // 普通蓝色可吞噬水滴 & 紫红色特殊炸弹
+    let shrapnel = [];   // 炸裂后四散飞溅的小水银液滴
+    let lavaBalls = [];
+
+    function createDrop(isBomb = false) {
+      const r = isBomb ? 18 : (12 + Math.random() * 10);
+      const el = document.createElement('div');
+      el.className = isBomb ? 'blob-dot special-bomb' : 'blob-dot';
+      el.style.width = `${r * 2}px`;
+      el.style.height = `${r * 2}px`;
+      sceneBlobs.appendChild(el);
+
+      // 避开中心鼠标初始位置随机生成
+      const margin = 45;
+      const x = margin + Math.random() * (stageW - margin * 2);
+      const y = margin + Math.random() * (stageH - margin * 2);
+
+      drops.push({
+        el,
+        r,
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 1.1,
+        vy: (Math.random() - 0.5) * 1.1,
+        isBomb
+      });
+    }
+
+    function initBlobsScene() {
+      drops.forEach((d) => d.el.remove());
+      shrapnel.forEach((s) => s.el.remove());
+      drops = [];
+      shrapnel = [];
+      mainRadius = BASE_RADIUS;
+      absorbedCount = 0;
+      isExploding = false;
+      cursorBlob.classList.remove('critical');
+
+      // 生成 8 颗普通水滴 + 1 颗特殊脉冲炸弹
+      for (let i = 0; i < 8; i++) createDrop(false);
+      createDrop(true);
+    }
+
+    // 触发整颗大水银球轰然炸裂特效
+    function triggerBlobExplosion(cx, cy) {
+      if (isExploding) return;
+      isExploding = true;
+      cursorBlob.classList.add('critical');
+
+      // 短暂蓄力闪烁 220ms 后炸裂成 26 颗高速飞溅液滴
+      setTimeout(() => {
+        const pieceCount = 26;
+        const speedScale = Math.max(1, mainRadius / 45);
+
+        for (let i = 0; i < pieceCount; i++) {
+          const angle = (i / pieceCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+          const speed = (6 + Math.random() * 11) * speedScale;
+          const pr = 7 + Math.random() * 11;
+
+          const el = document.createElement('div');
+          el.className = 'blob-dot';
+          el.style.width = `${pr * 2}px`;
+          el.style.height = `${pr * 2}px`;
+          el.style.background = i % 3 === 0 ? '#f43f5e' : '#38bdf8';
+          sceneBlobs.appendChild(el);
+
+          shrapnel.push({
+            el,
+            r: pr,
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1
+          });
+        }
+
+        // 主球瞬间缩回最小核心态并恢复蓝色
+        mainRadius = BASE_RADIUS * 0.65;
+        cursorBlob.classList.remove('critical');
+
+        // 450ms 后解除炸裂锁定并重新生成一颗特殊炸弹
+        setTimeout(() => {
+          mainRadius = BASE_RADIUS;
+          isExploding = false;
+          if (!drops.some((d) => d.isBomb)) createDrop(true);
+        }, 450);
+      }, 220);
+    }
+
+    function initLavaScene() {
+      const count = 11;
+      for (let i = 0; i < count; i++) {
+        const size = 44 + (i % 4) * 18;
+        const el = document.createElement('div');
+        el.className = 'lava-ball';
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        sceneLava.appendChild(el);
+
+        lavaBalls.push({
+          el,
+          size,
+          x: 100 + ((i + 0.5) / count) * (stageW - 200),
+          y: 60 + Math.random() * (stageH - 120),
+          vy: (i % 2 === 0 ? 1 : -1) * (0.7 + (i % 3) * 0.35),
+          swayPhase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    initBlobsScene();
+    initLavaScene();
+
+    let mouseX = stageW * 0.5;
+    let mouseY = stageH * 0.5;
+    let curX = mouseX;
+    let curY = mouseY;
+
+    stage.addEventListener('pointermove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      mouseX = e.clientX - rect.left;
+      mouseY = e.clientY - rect.top;
+    });
+
+    // ================= 2. 粘液悬浮菜单开关交互 =================
+    let isMenuOpen = false;
+    menuToggleBtn.addEventListener('click', () => {
+      isMenuOpen = !isMenuOpen;
+      gooMenuWrap.classList.toggle('is-open', isMenuOpen);
+      menuUiOverlay.classList.toggle('is-open', isMenuOpen);
+    });
+
+    // ================= 3. 主动画与物理吞噬循环 =================
+    function animateGooey() {
+      if (currentScene === 'blobs') {
+        curX += (mouseX - curX) * 0.18;
+        curY += (mouseY - curY) * 0.18;
+
+        const dSize = mainRadius * 2;
+        cursorBlob.style.width = `${dSize}px`;
+        cursorBlob.style.height = `${dSize}px`;
+        cursorBlob.style.transform = `translate3d(${curX - mainRadius}px, ${curY - mainRadius}px, 0)`;
+
+        radiusHud.textContent = `${Math.round(mainRadius)} PX`;
+        scoreHud.textContent = absorbedCount;
+
+        // 更新所有待吞噬水滴与特殊炸弹
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.x += d.vx;
+          d.y += d.vy;
+
+          // 舞台四壁柔和反弹
+          const pad = d.r + 16;
+          if (d.x < pad) { d.x = pad; d.vx *= -1; }
+          if (d.x > stageW - pad) { d.x = stageW - pad; d.vx *= -1; }
+          if (d.y < pad) { d.y = pad; d.vy *= -1; }
+          if (d.y > stageH - pad) { d.y = stageH - pad; d.vy *= -1; }
+
+          const dx = curX - d.x;
+          const dy = curY - d.y;
+          const dist = Math.hypot(dx, dy);
+
+          // 进入表面张力牵引圈时产生拉丝吸附
+          const attractRange = mainRadius + d.r + 48;
+          if (dist < attractRange && dist > 1) {
+            d.x += (dx / dist) * 2.4;
+            d.y += (dy / dist) * 2.4;
+          }
+
+          // 判定触碰吞噬（合并后不再分开！）
+          const absorbDist = mainRadius + d.r * 0.55;
+          if (dist < absorbDist && !isExploding) {
+            d.el.remove();
+            drops.splice(i, 1);
+
+            if (d.isBomb) {
+              // 吞噬特殊炸弹 -> 触发大炸裂！
+              triggerBlobExplosion(curX, curY);
+            } else {
+              // 吞噬普通水滴 -> 面积守恒永久融合膨胀并补充新水滴
+              absorbedCount++;
+              mainRadius = Math.min(MAX_RADIUS, Math.hypot(mainRadius, d.r * 0.88));
+              createDrop(false);
+            }
+            continue;
+          }
+
+          const tx = d.x - d.r;
+          const ty = d.y - d.r;
+          if (d.isBomb) {
+            d.el.style.setProperty('--bx', `${tx}px`);
+            d.el.style.setProperty('--by', `${ty}px`);
+          } else {
+            d.el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+          }
+        }
+
+        // 更新炸裂飞溅出的液滴碎片（四壁反弹 + 阻尼减速 + 收缩消融）
+        for (let i = shrapnel.length - 1; i >= 0; i--) {
+          const s = shrapnel[i];
+          s.vx *= 0.96;
+          s.vy *= 0.96;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.life -= 0.016;
+
+          if (s.x < s.r || s.x > stageW - s.r) s.vx *= -0.8;
+          if (s.y < s.r || s.y > stageH - s.r) s.vy *= -0.8;
+
+          if (s.life <= 0) {
+            s.el.remove();
+            shrapnel.splice(i, 1);
+            continue;
+          }
+
+          const curR = s.r * s.life;
+          s.el.style.width = `${curR * 2}px`;
+          s.el.style.height = `${curR * 2}px`;
+          s.el.style.transform = `translate3d(${s.x - curR}px, ${s.y - curR}px, 0)`;
+        }
+      } else if (currentScene === 'lava') {
+        for (let i = 0; i < lavaBalls.length; i++) {
+          const lb = lavaBalls[i];
+          lb.swayPhase += 0.025;
+          lb.y += lb.vy;
+          const drawX = lb.x + Math.sin(lb.swayPhase) * 18;
+
+          const margin = lb.size * 0.5 + 18;
+          if (lb.y < margin) {
+            lb.y = margin;
+            lb.vy = Math.abs(lb.vy);
+          } else if (lb.y > stageH - margin) {
+            lb.y = stageH - margin;
+            lb.vy = -Math.abs(lb.vy);
+          }
+
+          const half = lb.size * 0.5;
+          lb.el.style.transform = `translate3d(${drawX - half}px, ${lb.y - half}px, 0)`;
+        }
+      }
+
+      requestAnimationFrame(animateGooey);
+    }
+
+    requestAnimationFrame(animateGooey);
+
+    // ================= 4. 切换三大液态融合场景 =================
+    const TIPS = {
+      blobs: '[ 移动鼠标吞噬蓝色水滴融合成巨球 · 触碰紫红色脉冲炸弹触发大炸裂 ]',
+      menu: '[ 点击中央粉色 + 号主按钮，观察子菜单气泡粘连挤出与回弹 ]',
+      lava: '[ 熔岩灯融球上下对流上升、碰撞融合与分裂 ]'
+    };
+
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        currentScene = btn.getAttribute('data-scene');
+        sceneBlobs.classList.toggle('active', currentScene === 'blobs');
+        sceneMenu.classList.toggle('active', currentScene === 'menu');
+        sceneLava.classList.toggle('active', currentScene === 'lava');
+        menuUiOverlay.classList.toggle('active', currentScene === 'menu');
+        blobsHud.style.display = currentScene === 'blobs' ? 'flex' : 'none';
+        stageTip.textContent = TIPS[currentScene];
+      });
+    });
+  </script>
+</body>
+</html>

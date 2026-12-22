@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手风琴展开画廊特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #131722;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .container {
+      max-width: 1080px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 交互模式切换栏 */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #090b10;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    /* ================= 手风琴横向展开画廊容器 ================= */
+    .accordion-gallery {
+      display: flex;
+      gap: 14px;
+      width: 100%;
+      height: 430px;
+      margin-bottom: 24px;
+      user-select: none;
+    }
+
+    /* 单张手风琴面板 */
+    .acc-item {
+      position: relative;
+      flex: 1; /* 折叠状态基础比例 */
+      min-width: 68px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      cursor: pointer;
+      transition: flex 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  box-shadow 0.45s ease;
+    }
+
+    /* 展开激活态：占据 5.5 倍宽度 */
+    .acc-item.is-active {
+      flex: 5.5;
+      border-color: rgba(255, 255, 255, 0.32);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 内置高质感艺术渐变与几何光斑背景（无外部图片依赖，永不裂图） */
+    .acc-bg {
+      position: absolute;
+      inset: 0;
+      transform: scale(1.18);
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+      filter: brightness(0.65) saturate(0.85);
+    }
+
+    .acc-item.is-active .acc-bg {
+      transform: scale(1);
+      filter: brightness(1) saturate(1.15);
+    }
+
+    .bg-1 {
+      background: radial-gradient(circle at 75% 25%, #38bdf8 0%, transparent 50%),
+                  radial-gradient(circle at 20% 80%, #1d4ed8 0%, transparent 55%),
+                  linear-gradient(155deg, #0f172a 0%, #090d16 100%);
+    }
+
+    .bg-2 {
+      background: radial-gradient(circle at 75% 25%, #f472b6 0%, transparent 50%),
+                  radial-gradient(circle at 20% 80%, #9333ea 0%, transparent 55%),
+                  linear-gradient(155deg, #1e102d 0%, #0c0714 100%);
+    }
+
+    .bg-3 {
+      background: radial-gradient(circle at 75% 25%, #34d399 0%, transparent 50%),
+                  radial-gradient(circle at 20% 80%, #0f766e 0%, transparent 55%),
+                  linear-gradient(155deg, #062420 0%, #050f0e 100%);
+    }
+
+    .bg-4 {
+      background: radial-gradient(circle at 75% 25%, #facc15 0%, transparent 50%),
+                  radial-gradient(circle at 20% 80%, #ea580c 0%, transparent 55%),
+                  linear-gradient(155deg, #271508 0%, #100904 100%);
+    }
+
+    .bg-5 {
+      background: radial-gradient(circle at 75% 25%, #fb7185 0%, transparent 50%),
+                  radial-gradient(circle at 20% 80%, #e11d48 0%, transparent 55%),
+                  linear-gradient(155deg, #290b15 0%, #110509 100%);
+    }
+
+    /* 装饰性大号背景水印数字 */
+    .acc-watermark {
+      position: absolute;
+      top: 16px;
+      right: 24px;
+      font-size: 5.5rem;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.06);
+      font-family: monospace;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-12px);
+      transition: opacity 0.4s ease, transform 0.5s ease;
+    }
+
+    .acc-item.is-active .acc-watermark {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.15s;
+    }
+
+    /* 折叠状态下的竖排标题条 */
+    .acc-collapsed-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .acc-item.is-active .acc-collapsed-label {
+      opacity: 0;
+    }
+
+    .vertical-title {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .small-num {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* 展开后的完整内容面板（位于左下角） */
+    .acc-expanded-content {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 32px;
+      background: linear-gradient(to top, rgba(6, 8, 13, 0.92) 0%, rgba(6, 8, 13, 0.45) 65%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(18px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.35s ease;
+    }
+
+    /* 仅当卡片展开到一定宽度后才延迟淡入文字，防止折叠过程文字被挤压换行 */
+    .acc-item.is-active .acc-expanded-content {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.4s ease 0.22s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+    }
+
+    .acc-tag {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .acc-expanded-content h3 {
+      font-size: 1.65rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .acc-expanded-content p {
+      font-size: 0.92rem;
+      color: rgba(255, 255, 255, 0.8);
+      line-height: 1.55;
+      max-width: 460px;
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+
+    @media (max-width: 680px) {
+      .accordion-gallery {
+        flex-direction: column;
+        height: 540px;
+      }
+      .vertical-title {
+        writing-mode: horizontal-tb;
+      }
+      .acc-collapsed-label {
+        flex-direction: row;
+        padding: 0 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #15 · ACCORDION GALLERY</span>
+      <h1>手风琴展开画廊特效</h1>
+      <p>将鼠标悬停（或点击）任意折叠的窄卡片，体验丝滑弹性展开、背景缩放与文字延迟浮现</p>
+    </header>
+
+    <!-- 触发方式切换器 -->
+    <div class="switcher">
+      <button class="mode-btn active" data-trigger="hover">1. 鼠标悬停即展开</button>
+      <button class="mode-btn" data-trigger="click">2. 点击锁定展开</button>
+    </div>
+
+    <!-- 5 栏手风琴展开画廊 -->
+    <div class="accordion-gallery" id="accordion-gallery">
+      <!-- 卡片 01 -->
+      <div class="acc-item is-active">
+        <div class="acc-bg bg-1"></div>
+        <div class="acc-watermark">01</div>
+        <div class="acc-collapsed-label">
+          <span class="small-num">01</span>
+          <span class="vertical-title">NEON HORIZON</span>
+        </div>
+        <div class="acc-expanded-content">
+          <span class="acc-tag">01 / CYBERPUNK</span>
+          <h3>NEON HORIZON · 霓虹地平线</h3>
+          <p>通过 CSS flex-grow 比例平滑过渡（1 → 5.5），将原本窄条状的封面瞬间展开为宽幅全景画框。</p>
+        </div>
+      </div>
+
+      <!-- 卡片 02 -->
+      <div class="acc-item">
+        <div class="acc-bg bg-2"></div>
+        <div class="acc-watermark">02</div>
+        <div class="acc-collapsed-label">
+          <span class="small-num">02</span>
+          <span class="vertical-title">VELVET AURORA</span>
+        </div>
+        <div class="acc-expanded-content">
+          <span class="acc-tag">02 / ABSTRACT</span>
+          <h3>VELVET AURORA · 丝绒极光</h3>
+          <p>展开瞬间背景层同步从 scale(1.18) 缓动收缩至 1.0，并提升亮度与饱和度，营造深邃的镜头推拉感。</p>
+        </div>
+      </div>
+
+      <!-- 卡片 03 -->
+      <div class="acc-item">
+        <div class="acc-bg bg-3"></div>
+        <div class="acc-watermark">03</div>
+        <div class="acc-collapsed-label">
+          <span class="small-num">03</span>
+          <span class="vertical-title">EMERALD MATRIX</span>
+        </div>
+        <div class="acc-expanded-content">
+          <span class="acc-tag">03 / DIGITAL</span>
+          <h3>EMERALD MATRIX · 翡翠矩阵</h3>
+          <p>折叠状态下自动切换为竖排文字（writing-mode: vertical-rl），兼顾高信息密度与极简秩序美感。</p>
+        </div>
+      </div>
+
+      <!-- 卡片 04 -->
+      <div class="acc-item">
+        <div class="acc-bg bg-4"></div>
+        <div class="acc-watermark">04</div>
+        <div class="acc-collapsed-label">
+          <span class="small-num">04</span>
+          <span class="vertical-title">SOLAR FLARE</span>
+        </div>
+        <div class="acc-expanded-content">
+          <span class="acc-tag">04 / ENERGY</span>
+          <h3>SOLAR FLARE · 耀斑日冕</h3>
+          <p>详细标题与介绍文案设置了 0.22s 延迟过渡，确保卡片宽度展开充足后再浮现，彻底杜绝文字挤压折行。</p>
+        </div>
+      </div>
+
+      <!-- 卡片 05 -->
+      <div class="acc-item">
+        <div class="acc-bg bg-5"></div>
+        <div class="acc-watermark">05</div>
+        <div class="acc-collapsed-label">
+          <span class="small-num">05</span>
+          <span class="vertical-title">CRIMSON PULSE</span>
+        </div>
+        <div class="acc-expanded-content">
+          <span class="acc-tag">05 / MOTION</span>
+          <h3>CRIMSON PULSE · 绯红脉冲</h3>
+          <p>支持桌面端横向手风琴展开，并在窄屏移动端自动切换为垂直手风琴堆叠布局，全端完美适配。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部原理摘要 -->
+    <div class="info-bar">
+      <span><strong>核心驱动：</strong> Flexbox 动态比例分配 (flex: 1 ↔ flex: 5.5)</span>
+      <span><strong>防挤压技巧：</strong> 详情文字设置 220ms 延迟淡入，折叠时立即隐藏</span>
+    </div>
+  </div>
+
+  <script>
+    const items = document.querySelectorAll('.acc-item');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    let triggerMode = 'hover'; // 默认悬停触发
+
+    function activateItem(targetItem) {
+      items.forEach((item) => item.classList.remove('is-active'));
+      targetItem.classList.add('is-active');
+    }
+
+    items.forEach((item) => {
+      // 鼠标悬停触发
+      item.addEventListener('mouseenter', () => {
+        if (triggerMode === 'hover') {
+          activateItem(item);
+        }
+      });
+
+      // 点击触发（悬停模式下点击同样有效，兼容触屏设备）
+      item.addEventListener('click', () => {
+        activateItem(item);
+      });
+    });
+
+    // 切换“悬停展开”与“点击锁定展开”模式
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        triggerMode = btn.getAttribute('data-trigger');
+      });
+    });
+  </script>
+</body>
+</html>

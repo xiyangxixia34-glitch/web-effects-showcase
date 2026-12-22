@@ -1,0 +1,10 @@
+# Original single-file demos are provenance-checked by SHA-256.
+# Store and check them out byte-for-byte on every platform (no EOL conversion).
+demos/*.html -text
+skills/*/demos/*.html -text
+
+# Binary visual assets
+*.jpg binary
+*.png binary
+*.webp binary
+*.ico binary

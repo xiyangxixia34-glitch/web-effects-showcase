@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手电筒暗夜探照灯揭示特效 (Spotlight Mask Reveal) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #05070c;
+      --card: #111520;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --mx: 50%;
+      --my: 50%;
+      --beam-r: 145px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 22px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    /* 控制栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: #05070c; border-color: var(--accent); }
+
+    /* ================= 暗夜探照灯主舞台 ================= */
+    .spotlight-stage {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: #030408;
+      margin-bottom: 24px;
+      overflow: hidden;
+      cursor: none;
+      touch-action: none;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    /* 顶部状态指示栏 */
+    .stage-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .stage-hud strong { color: var(--accent); }
+
+    /* 暗处若隐若现的极微弱轮廓提示层（提升探索趣味性） */
+    .dim-ghost-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.07;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 被光束照亮后显现的绚丽全彩揭示层 */
+    .revealed-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      pointer-events: none;
+      background: radial-gradient(circle at 25% 30%, rgba(56, 189, 248, 0.25), transparent 50%),
+                  radial-gradient(circle at 75% 70%, rgba(244, 114, 182, 0.25), transparent 50%),
+                  linear-gradient(135deg, #0c1428 0%, #15102b 100%);
+      background-size: cover;
+    }
+
+    /* 模式 1：柔和羽化手电筒遮罩 (mask-image) */
+    .spotlight-stage.mode-soft .revealed-layer {
+      -webkit-mask-image: radial-gradient(
+        circle var(--beam-r) at var(--mx) var(--my),
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 0.85) 55%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      mask-image: radial-gradient(
+        circle var(--beam-r) at var(--mx) var(--my),
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 0.85) 55%,
+        rgba(0, 0, 0, 0) 100%
+      );
+    }
+
+    /* 模式 2：锐利 X 光透视圆镜 (clip-path) */
+    .spotlight-stage.mode-xray .revealed-layer {
+      clip-path: circle(var(--beam-r) at var(--mx) var(--my));
+    }
+
+    /* 模式 3：双人同步交叉探照灯 */
+    .spotlight-stage.mode-dual .revealed-layer {
+      -webkit-mask-image:
+        radial-gradient(circle var(--beam-r) at var(--mx) var(--my), #000 0%, rgba(0,0,0,0.8) 55%, transparent 100%),
+        radial-gradient(circle calc(var(--beam-r) * 0.85) at calc(100% - var(--mx)) calc(100% - var(--my)), #000 0%, rgba(0,0,0,0.8) 55%, transparent 100%);
+      mask-image:
+        radial-gradient(circle var(--beam-r) at var(--mx) var(--my), #000 0%, rgba(0,0,0,0.8) 55%, transparent 100%),
+        radial-gradient(circle calc(var(--beam-r) * 0.85) at calc(100% - var(--mx)) calc(100% - var(--my)), #000 0%, rgba(0,0,0,0.8) 55%, transparent 100%);
+    }
+
+    /* 隐藏在黑暗中的秘密视觉内容网格 */
+    .secret-art-grid {
+      width: 100%;
+      max-width: 780px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      text-align: center;
+    }
+
+    .secret-node {
+      padding: 22px 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.22);
+    }
+
+    .secret-node .emoji {
+      font-size: 36px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .secret-node h4 {
+      font-size: 1.05rem;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .secret-node p {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    /* 跟随鼠标的光圈边框准星 */
+    .beam-reticle {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(var(--beam-r) * 2);
+      height: calc(var(--beam-r) * 2);
+      border-radius: 50%;
+      border: 1.5px dashed rgba(56, 189, 248, 0.45);
+      pointer-events: none;
+      z-index: 20;
+      transform: translate3d(-500px, -500px, 0);
+      box-shadow: inset 0 0 30px rgba(56, 189, 248, 0.14);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #06 · SPOTLIGHT MASK REVEAL</span>
+      <h1>手电筒暗夜探照灯揭示特效</h1>
+      <p>将鼠标移入下方黑暗舞台，用光束照亮隐藏在暗处的高亮彩蛋（滚动鼠标滚轮可自由放大或缩小光圈）</p>
+    </header>
+
+    <!-- 三种光束遮罩模式切换栏 -->
+    <div class="controls">
+      <button class="mode-btn active" data-mode="soft">1. 柔和羽化手电筒 (Mask Image)</button>
+      <button class="mode-btn" data-mode="xray">2. 锐利 X 光透视圆镜 (Clip Path)</button>
+      <button class="mode-btn" data-mode="dual">3. 双人同步镜像探照灯 (Dual Beam)</button>
+    </div>
+
+    <!-- 暗夜探照灯主舞台 -->
+    <div class="spotlight-stage mode-soft" id="spotlight-stage">
+      <div class="stage-hud">
+        <span>BEAM MODE: <strong id="mode-hud">SOFT FLASHLIGHT</strong></span>
+        <span id="radius-hud">BEAM RADIUS: 145 PX (滚轮调节)</span>
+      </div>
+
+      <!-- 底层极微弱轮廓暗示层（7% 透明度，引导探索方向） -->
+      <div class="dim-ghost-layer" id="dim-ghost"></div>
+
+      <!-- 被光束照亮后显现的绚丽全彩揭示层 -->
+      <div class="revealed-layer" id="revealed-layer">
+        <div class="secret-art-grid" id="secret-grid">
+          <div class="secret-node">
+            <span class="emoji">🗝️</span>
+            <h4>暗夜密钥 #01</h4>
+            <p>ACCESS // 0x7F9A</p>
+          </div>
+
+          <div class="secret-node">
+            <span class="emoji">💎</span>
+            <h4>量子晶核 #02</h4>
+            <p>ENERGY // 98.4%</p>
+          </div>
+
+          <div class="secret-node">
+            <span class="emoji">🛸</span>
+            <h4>隐藏信标 #03</h4>
+            <p>SECTOR // ALPHA-9</p>
+          </div>
+
+          <div class="secret-node">
+            <span class="emoji">🔮</span>
+            <h4>全息星图 #04</h4>
+            <p>ORBIT // LOCKED</p>
+          </div>
+
+          <div class="secret-node">
+            <span class="emoji">⚡</span>
+            <h4>脉冲核心 #05</h4>
+            <p>OUTPUT // 1.21 GW</p>
+          </div>
+
+          <div class="secret-node">
+            <span class="emoji">👑</span>
+            <h4>终极彩蛋 #06</h4>
+            <p>TROPHY // UNLOCKED</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 跟随鼠标的光圈准星辅助环 -->
+      <div class="beam-reticle" id="beam-reticle"></div>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>径向渐变遮罩 (mask-image)</h3>
+        <p>利用 radial-gradient(circle 145px at var(--mx) var(--my), #000 0%, transparent 100%) 动态裁剪上层透明度，边缘自然羽化过渡。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>矢量圆形剪辑 (clip-path)</h3>
+        <p>切换至 X 光透视镜模式时，改用 clip-path: circle() 对底层彩色视图进行几何硬边裁切，呈现出高对比度透视镜效果。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>CSS 自定义变量与滚轮光圈缩放</h3>
+        <p>仅通过更新 --mx、--my 与 --beam-r 三个 CSS 变量即可驱动 GPU 硬件合成层，滚动滚轮可实时放大或收窄手电筒光束。</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const stage = document.getElementById('spotlight-stage');
+    const dimGhost = document.getElementById('dim-ghost');
+    const secretGrid = document.getElementById('secret-grid');
+    const reticle = document.getElementById('beam-reticle');
+    const modeHud = document.getElementById('mode-hud');
+    const radiusHud = document.getElementById('radius-hud');
+
+    // 克隆一份暗夜网格放入极微弱轮廓层，营造黑暗中隐约可见的探索感
+    dimGhost.innerHTML = secretGrid.outerHTML;
+
+    let stageRect = stage.getBoundingClientRect();
+    let targetX = stageRect.width * 0.5;
+    let targetY = stageRect.height * 0.5;
+    let curX = targetX;
+    let curY = targetY;
+
+    let beamRadius = 145;
+    let targetRadius = 145;
+    let isPointerInside = false;
+
+    function updateStageRect() {
+      stageRect = stage.getBoundingClientRect();
+    }
+    window.addEventListener('resize', updateStageRect);
+
+    // 1. 监听鼠标与触摸屏移动
+    stage.addEventListener('pointerenter', () => {
+      updateStageRect();
+      isPointerInside = true;
+    });
+
+    stage.addEventListener('pointerleave', () => {
+      isPointerInside = false;
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+      targetX = e.clientX - stageRect.left;
+      targetY = e.clientY - stageRect.top;
+    });
+
+    // 2. 滚轮无级放大或缩小光圈半径
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      targetRadius = Math.max(65, Math.min(260, targetRadius - e.deltaY * 0.15));
+    }, { passive: false });
+
+    // 3. 平滑阻尼追踪主循环
+    function animateBeam() {
+      // 当鼠标移出舞台时，光束自动在中央做缓慢 8 字巡航呼吸
+      if (!isPointerInside) {
+        const t = performance.now() * 0.0012;
+        targetX = stageRect.width * 0.5 + Math.cos(t) * (stageRect.width * 0.28);
+        targetY = stageRect.height * 0.5 + Math.sin(t * 1.4) * (stageRect.height * 0.22);
+      }
+
+      curX += (targetX - curX) * 0.22;
+      curY += (targetY - curY) * 0.22;
+      beamRadius += (targetRadius - beamRadius) * 0.18;
+
+      stage.style.setProperty('--mx', `${curX.toFixed(1)}px`);
+      stage.style.setProperty('--my', `${curY.toFixed(1)}px`);
+      stage.style.setProperty('--beam-r', `${beamRadius.toFixed(1)}px`);
+
+      reticle.style.transform = `translate3d(${(curX - beamRadius).toFixed(1)}px, ${(curY - beamRadius).toFixed(1)}px, 0)`;
+      radiusHud.textContent = `BEAM RADIUS: ${Math.round(beamRadius)} PX (滚轮调节)`;
+
+      requestAnimationFrame(animateBeam);
+    }
+
+    requestAnimationFrame(animateBeam);
+
+    // 4. 切换三种光束遮罩模式
+    const MODE_NAMES = {
+      soft: 'SOFT FLASHLIGHT (MASK)',
+      xray: 'SHARP X-RAY LENS (CLIP)',
+      dual: 'DUAL MIRROR SPOTLIGHT'
+    };
+
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const mode = btn.getAttribute('data-mode');
+        stage.className = `spotlight-stage mode-${mode}`;
+        modeHud.textContent = MODE_NAMES[mode];
+      });
+    });
+  </script>
+</body>
+</html>

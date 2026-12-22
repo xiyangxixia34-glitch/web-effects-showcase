@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>动态呼吸网格与波点特效 | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: rgba(14, 18, 28, 0.74);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 20px;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    #grid-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .top-panel {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 900;
+      margin-bottom: 8px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .top-panel p {
+      color: var(--muted);
+      font-size: 0.94rem;
+      margin-bottom: 20px;
+    }
+
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #07090f;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    .spacer {
+      flex: 1;
+      min-height: 240px;
+      pointer-events: none;
+    }
+
+    .bottom-panel {
+      position: relative;
+      z-index: 10;
+      max-width: 960px;
+      width: 100%;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .info-box {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+    }
+
+    .info-box h3 {
+      font-size: 1.04rem;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="grid-canvas"></canvas>
+
+  <div class="top-panel">
+    <span class="badge">EFFECT #30 · BREATHING MESH GRID & POLKA DOTS</span>
+    <h1>动态呼吸网格与波点特效</h1>
+    <p>移动或点击鼠标，观察极简经纬网格与波点阵列产生局部凹陷、呼吸放大与三维波浪起伏</p>
+
+    <div class="switcher">
+      <button class="mode-btn active" data-mode="gravity-grid">1. 局部引力凹陷网格</button>
+      <button class="mode-btn" data-mode="breathing-dots">2. 呼吸放大渐变波点</button>
+      <button class="mode-btn" data-mode="wave-mesh">3. 三维等高波浪起伏</button>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="bottom-panel">
+    <div class="grid">
+      <div class="info-box">
+        <h3>弹性网格布料引力凹陷</h3>
+        <p>计算鼠标指针周围 180px 范围内的平滑高斯衰减权重，将网格交点向光标中心牵引并局部点亮高亮交叉点。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>正弦相位呼吸波点阵</h3>
+        <p>每个圆点按行列坐标叠加正弦呼吸相位，呈现宁静的全局周期性微缩与舒张，鼠标划过处则触发局部放大镜膨胀。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>三维地形波浪与点击涟漪</h3>
+        <p>在波浪起伏模式下，网格节点沿垂直轴产生连续正弦波浪位移；点击空白处还会释放一圈径向冲击波扩散。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('grid-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = window.devicePixelRatio || 1;
+
+    let currentMode = 'gravity-grid';
+    let cols = 0;
+    let rows = 0;
+    let points = [];
+    let tick = 0;
+    let clickWaves = [];
+
+    const SPACING = 34;
+    const mouse = { x: -9999, y: -9999, active: false };
+
+    function initMesh() {
+      dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.ceil(width / SPACING) + 2;
+      rows = Math.ceil(height / SPACING) + 2;
+      const offsetX = (width - (cols - 1) * SPACING) / 2;
+      const offsetY = (height - (rows - 1) * SPACING) / 2;
+
+      points = [];
+      for (let r = 0; r < rows; r++) {
+        const rowArr = [];
+        for (let c = 0; c < cols; c++) {
+          const ox = offsetX + c * SPACING;
+          const oy = offsetY + r * SPACING;
+          rowArr.push({ ox, oy, x: ox, y: oy, r, c, energy: 0 });
+        }
+        points.push(rowArr);
+      }
+    }
+
+    initMesh();
+    window.addEventListener('resize', initMesh);
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+      mouse.active = false;
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      clickWaves.push({ x: e.clientX, y: e.clientY, r: 0, strength: 28 });
+    });
+
+    function render() {
+      tick += 0.035;
+      ctx.clearRect(0, 0, width, height);
+
+      // 更新点击扩散涟漪
+      for (let i = clickWaves.length - 1; i >= 0; i--) {
+        clickWaves[i].r += 7;
+        clickWaves[i].strength *= 0.96;
+        if (clickWaves[i].strength < 0.4) {
+          clickWaves.splice(i, 1);
+        }
+      }
+
+      const influenceRadius = 185;
+
+      // 1. 更新所有网格顶点坐标与能量值
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const p = points[r][c];
+          const dx = mouse.x - p.ox;
+          const dy = mouse.y - p.oy;
+          const dist = Math.hypot(dx, dy);
+          const prox = dist < influenceRadius ? Math.cos((dist / influenceRadius) * (Math.PI / 2)) : 0;
+
+          let targetX = p.ox;
+          let targetY = p.oy;
+          let targetEnergy = prox;
+
+          if (currentMode === 'gravity-grid') {
+            // 引力凹陷：向鼠标中心平滑吸拢，并叠加上下微呼吸
+            const breath = Math.sin(tick + c * 0.25 + r * 0.25) * 2;
+            const pull = prox * 0.36;
+            targetX = p.ox + dx * pull;
+            targetY = p.oy + dy * pull + breath;
+          } else if (currentMode === 'breathing-dots') {
+            // 波点模式：局部轻微向外推开腾出放大空间，并叠加全局呼吸相位
+            const push = prox * 12;
+            const angle = Math.atan2(p.oy - mouse.y, p.ox - mouse.x);
+            targetX = p.ox + (dist > 1 ? Math.cos(angle) * push : 0);
+            targetY = p.oy + (dist > 1 ? Math.sin(angle) * push : 0);
+            const waveBreath = Math.sin(tick * 1.1 + c * 0.35 + r * 0.35) * 0.5 + 0.5;
+            targetEnergy = Math.max(prox, waveBreath * 0.28);
+          } else if (currentMode === 'wave-mesh') {
+            // 三维地形波浪起伏
+            const waveZ = Math.sin(c * 0.32 + tick) * 12 + Math.cos(r * 0.32 + tick * 0.8) * 12;
+            targetY = p.oy + waveZ - prox * 26;
+            targetX = p.ox + Math.cos(r * 0.25 + tick) * 5;
+            targetEnergy = Math.max(prox, (waveZ + 24) / 48 * 0.45);
+          }
+
+          // 叠加点击冲击波位移
+          for (let w = 0; w < clickWaves.length; w++) {
+            const cw = clickWaves[w];
+            const wDist = Math.hypot(p.ox - cw.x, p.oy - cw.y);
+            const ringDiff = Math.abs(wDist - cw.r);
+            if (ringDiff < 45) {
+              const band = (1 - ringDiff / 45) * cw.strength;
+              targetY -= band;
+              targetEnergy = Math.min(1, targetEnergy + band / 24);
+            }
+          }
+
+          p.x += (targetX - p.x) * 0.16;
+          p.y += (targetY - p.y) * 0.16;
+          p.energy += (targetEnergy - p.energy) * 0.16;
+        }
+      }
+
+      // 2. 根据当前模式绘制网格线或呼吸波点
+      if (currentMode === 'gravity-grid' || currentMode === 'wave-mesh') {
+        ctx.lineWidth = 1;
+        // 绘制横向连线
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols - 1; c++) {
+            const p1 = points[r][c];
+            const p2 = points[r][c + 1];
+            const e = Math.max(p1.energy, p2.energy);
+            ctx.strokeStyle = e > 0.05
+              ? `rgba(56, 189, 248, ${0.12 + e * 0.58})`
+              : 'rgba(148, 163, 184, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+        }
+        // 绘制纵向连线
+        for (let c = 0; c < cols; c++) {
+          for (let r = 0; r < rows - 1; r++) {
+            const p1 = points[r][c];
+            const p2 = points[r + 1][c];
+            const e = Math.max(p1.energy, p2.energy);
+            ctx.strokeStyle = e > 0.05
+              ? `rgba(168, 85, 247, ${0.12 + e * 0.58})`
+              : 'rgba(148, 163, 184, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+        }
+        // 绘制高亮交点
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p = points[r][c];
+            if (p.energy > 0.08) {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 1.5 + p.energy * 2.5, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(56, 189, 248, ${0.3 + p.energy * 0.7})`;
+              ctx.fill();
+            }
+          }
+        }
+      } else {
+        // 绘制呼吸放大波点阵
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p = points[r][c];
+            const radius = 2 + p.energy * 8.5;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            if (p.energy > 0.32) {
+              ctx.fillStyle = `rgba(56, 189, 248, ${0.35 + p.energy * 0.65})`;
+            } else {
+              ctx.fillStyle = `rgba(148, 163, 184, ${0.18 + p.energy * 0.6})`;
+            }
+            ctx.fill();
+          }
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    render();
+
+    const modeBtns = document.querySelectorAll('.mode-btn[data-mode]');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.getAttribute('data-mode');
+      });
+    });
+  </script>
+</body>
+</html>

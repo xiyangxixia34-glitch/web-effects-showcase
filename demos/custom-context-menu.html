@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自定义右键菜单特效 (Custom Context Menu) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      user-select: none;
+    }
+
+    .container { max-width: 960px; width: 100%; }
+    header { text-align: center; margin-bottom: 28px; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 0.94rem; }
+
+    /* 右键测试互动工作区 */
+    .workspace-zone {
+      position: relative;
+      width: 100%;
+      min-height: 300px;
+      border-radius: 24px;
+      background: radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.08), transparent 65%), #0e121d;
+      border: 1.5px dashed rgba(56, 189, 248, 0.35);
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px;
+      text-align: center;
+      transition: border-color 0.25s ease, background-color 0.25s ease;
+    }
+
+    .workspace-zone:hover {
+      border-color: var(--accent);
+    }
+
+    .mouse-icon {
+      font-size: 38px;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.4));
+    }
+
+    .workspace-zone h2 {
+      font-size: 1.3rem;
+      color: #ffffff;
+    }
+
+    .workspace-zone span {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 5px 12px;
+      border-radius: 8px;
+    }
+
+    /* ================= 自定义磨砂玻璃右键菜单 ================= */
+    .context-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 230px;
+      background: rgba(18, 22, 34, 0.88);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      z-index: 9999;
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(0.92);
+      transform-origin: top left;
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1.25, 0.36, 1), visibility 0.16s ease;
+    }
+
+    .context-menu.is-open {
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+    }
+
+    .menu-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .menu-item:hover {
+      background: var(--accent);
+      color: #07090f;
+    }
+
+    .menu-item.danger:hover {
+      background: #f43f5e;
+      color: #ffffff;
+    }
+
+    .menu-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .shortcut {
+      font-family: monospace;
+      font-size: 11px;
+      opacity: 0.65;
+    }
+
+    .menu-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 5px 6px;
+    }
+
+    /* 二级级联子菜单 */
+    .submenu {
+      position: absolute;
+      top: -6px;
+      left: calc(100% + 6px);
+      width: 185px;
+      background: rgba(18, 22, 34, 0.92);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(-6px);
+      transition: opacity 0.15s ease, transform 0.18s ease, visibility 0.15s ease;
+    }
+
+    .menu-item.has-sub:hover .submenu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+    }
+
+    /* 底部操作 Toast 反馈条 */
+    .toast-msg {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10000;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .info-box h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info-box p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #35 · CUSTOM GLASS CONTEXT MENU</span>
+      <h1>自定义右键菜单特效</h1>
+      <p>在页面任意位置（尤其是屏幕四个角落边缘处）点击鼠标右键，测试智能防溢出自定义菜单</p>
+    </header>
+
+    <!-- 右键测试互动工作区 -->
+    <div class="workspace-zone" id="workspace-zone">
+      <div class="mouse-icon">🖱️</div>
+      <h2>请在此区域或屏幕任意角落点击【鼠标右键】</h2>
+      <span id="coord-hud">LAST RIGHT CLICK: READY</span>
+    </div>
+
+    <!-- 底部静态原理说明卡片 -->
+    <div class="grid">
+      <div class="info-box">
+        <h3>拦截原生右键事件</h3>
+        <p>监听全局 contextmenu 事件并调用 e.preventDefault() 阻止浏览器默认菜单，随后读取鼠标视口坐标定位专属面板。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>智能边界防溢出算法</h3>
+        <p>弹出前自动测算菜单宽高与视口剩余空间，若靠近屏幕右边缘或底边缘，自动向左侧或上方翻转展开并同步切换缩放原点。</p>
+      </div>
+
+      <div class="info-box">
+        <h3>级联二级子菜单与快捷反馈</h3>
+        <p>支持鼠标悬停展开二级主题色子菜单，点击菜单项可实时切换全局主题色、全屏或复制当前页面链接。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义磨砂玻璃右键菜单 DOM -->
+  <div class="context-menu" id="context-menu" role="menu">
+    <div class="menu-item" data-action="copy-url">
+      <span class="menu-left">🔗 复制页面链接</span>
+      <span class="shortcut">⌘C</span>
+    </div>
+
+    <div class="menu-item" data-action="fullscreen">
+      <span class="menu-left">🖥️ 切换全屏模式</span>
+      <span class="shortcut">F11</span>
+    </div>
+
+    <div class="menu-divider"></div>
+
+    <!-- 带二级子菜单的选项 -->
+    <div class="menu-item has-sub">
+      <span class="menu-left">🎨 切换主题强调色</span>
+      <span class="shortcut">▶</span>
+
+      <div class="submenu" id="submenu">
+        <div class="menu-item" data-accent="#38bdf8" data-name="赛博天蓝">
+          <span class="menu-left">🔵 赛博天蓝</span>
+        </div>
+        <div class="menu-item" data-accent="#a855f7" data-name="霓虹幻紫">
+          <span class="menu-left">🟣 霓虹幻紫</span>
+        </div>
+        <div class="menu-item" data-accent="#34d399" data-name="翡翠碧绿">
+          <span class="menu-left">🟢 翡翠碧绿</span>
+        </div>
+        <div class="menu-item" data-accent="#f472b6" data-name="樱花粉红">
+          <span class="menu-left">🌸 樱花粉红</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-action="burst">
+      <span class="menu-left">✨ 释放星光波纹</span>
+      <span class="shortcut">⌘E</span>
+    </div>
+
+    <div class="menu-divider"></div>
+
+    <div class="menu-item danger" data-action="reload">
+      <span class="menu-left">↻ 重新加载页面</span>
+      <span class="shortcut">⌘R</span>
+    </div>
+  </div>
+
+  <!-- 底部操作 Toast 反馈条 -->
+  <div class="toast-msg" id="toast-msg">操作已执行</div>
+
+  <script>
+    const contextMenu = document.getElementById('context-menu');
+    const submenu = document.getElementById('submenu');
+    const coordHud = document.getElementById('coord-hud');
+    const toastMsg = document.getElementById('toast-msg');
+    let toastTimer = null;
+
+    function showToast(text) {
+      toastMsg.textContent = text;
+      toastMsg.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastMsg.classList.remove('show');
+      }, 1800);
+    }
+
+    // 1. 屏蔽默认右键菜单并计算智能防溢出定位
+    window.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+
+      const menuW = contextMenu.offsetWidth || 230;
+      const menuH = contextMenu.offsetHeight || 220;
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+
+      let posX = e.clientX;
+      let posY = e.clientY;
+      let originX = 'left';
+      let originY = 'top';
+
+      // 右侧空间不足时自动向左翻转展开
+      if (posX + menuW > winW - 12) {
+        posX = Math.max(12, e.clientX - menuW);
+        originX = 'right';
+      }
+
+      // 底部空间不足时自动向上翻转展开
+      if (posY + menuH > winH - 12) {
+        posY = Math.max(12, e.clientY - menuH);
+        originY = 'bottom';
+      }
+
+      // 二级子菜单防右侧溢出判断
+      if (posX + menuW + 195 > winW) {
+        submenu.style.left = 'auto';
+        submenu.style.right = 'calc(100% + 6px)';
+      } else {
+        submenu.style.left = 'calc(100% + 6px)';
+        submenu.style.right = 'auto';
+      }
+
+      contextMenu.style.transformOrigin = `${originY} ${originX}`;
+      contextMenu.style.left = `${posX}px`;
+      contextMenu.style.top = `${posY}px`;
+      contextMenu.classList.add('is-open');
+
+      coordHud.textContent = `RIGHT CLICK @ (${e.clientX}px, ${e.clientY}px) · ORIGIN: ${originY.toUpperCase()}-${originX.toUpperCase()}`;
+    });
+
+    // 2. 点击页面空白处或按下 ESC 键关闭右键菜单
+    window.addEventListener('click', (e) => {
+      if (!contextMenu.contains(e.target)) {
+        contextMenu.classList.remove('is-open');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') contextMenu.classList.remove('is-open');
+    });
+
+    // 3. 绑定菜单项点击功能
+    contextMenu.addEventListener('click', (e) => {
+      const item = e.target.closest('.menu-item');
+      if (!item || item.classList.contains('has-sub')) return;
+
+      const accent = item.getAttribute('data-accent');
+      const action = item.getAttribute('data-action');
+
+      if (accent) {
+        document.documentElement.style.setProperty('--accent', accent);
+        showToast(`🎨 主题强调色已切换为：${item.getAttribute('data-name')}`);
+      } else if (action === 'copy-url') {
+        if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {});
+        showToast('🔗 当前页面链接已复制到剪贴板');
+      } else if (action === 'fullscreen') {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+          showToast('🖥️ 已进入全屏沉浸模式');
+        } else {
+          document.exitFullscreen().catch(() => {});
+          showToast('🖥️ 已退出全屏模式');
+        }
+      } else if (action === 'burst') {
+        showToast('✨ 星光波纹脉冲已触发');
+      } else if (action === 'reload') {
+        window.location.reload();
+      }
+
+      contextMenu.classList.remove('is-open');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>创意开屏加载特效 (Preloaders) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #121622;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ================= 全屏 Preloader 遮罩层 ================= */
+    #preloader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #preloader-overlay.is-hidden {
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    /* --- 样式 1：双开幕布 + 巨幅百分比跳动 --- */
+    .curtain-top,
+    .curtain-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 50%;
+      background: #0e111a;
+      transition: transform 0.78s cubic-bezier(0.76, 0, 0.24, 1);
+      z-index: 1;
+    }
+
+    .curtain-top {
+      top: 0;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .curtain-bottom {
+      bottom: 0;
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    #preloader-overlay.curtain-open .curtain-top {
+      transform: translateY(-100%);
+    }
+
+    #preloader-overlay.curtain-open .curtain-bottom {
+      transform: translateY(100%);
+    }
+
+    .counter-box {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      transition: opacity 0.3s ease, transform 0.35s ease;
+    }
+
+    #preloader-overlay.curtain-open .counter-box {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+
+    .counter-num {
+      font-family: monospace;
+      font-size: clamp(4rem, 11vw, 7.5rem);
+      font-weight: 900;
+      letter-spacing: -2px;
+      color: #ffffff;
+      line-height: 1;
+      margin-bottom: 16px;
+    }
+
+    .counter-bar-track {
+      width: 260px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      margin: 0 auto 12px;
+      overflow: hidden;
+    }
+
+    .counter-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7);
+    }
+
+    .counter-label {
+      font-family: monospace;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--accent);
+    }
+
+    /* --- 样式 2：复古掌机绿幕开机画面 (Retro GameBoy Boot) --- */
+    .retro-screen {
+      position: absolute;
+      inset: 0;
+      background: #9bbc0f;
+      color: #0f380f;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Courier New", Courier, monospace;
+      transition: opacity 0.45s ease;
+      z-index: 10;
+    }
+
+    .retro-screen.active {
+      display: flex;
+    }
+
+    /* 掌机像素扫描线纹理 */
+    .retro-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(15, 56, 15, 0.08) 0px,
+        rgba(15, 56, 15, 0.08) 2px,
+        transparent 2px,
+        transparent 4px
+      );
+      pointer-events: none;
+    }
+
+    .retro-logo {
+      font-size: clamp(2.2rem, 6vw, 4rem);
+      font-weight: 900;
+      letter-spacing: 4px;
+      border: 4px solid #0f380f;
+      padding: 10px 26px;
+      box-shadow: 6px 6px 0px #306230;
+      transform: translateY(-180px);
+      opacity: 0;
+      transition: transform 1.1s linear, opacity 0.2s ease;
+    }
+
+    .retro-logo.dropped {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .retro-sub {
+      margin-top: 24px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .retro-sub.visible {
+      opacity: 1;
+    }
+
+    /* --- 样式 3：赛博终端系统自检 (BIOS Terminal Boot) --- */
+    .bios-screen {
+      position: absolute;
+      inset: 0;
+      background: #05070a;
+      color: #22c55e;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      padding: 40px 12vw;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.8;
+      transition: opacity 0.45s ease;
+      z-index: 10;
+    }
+
+    .bios-screen.active {
+      display: flex;
+    }
+
+    .bios-line {
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .bios-line.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .bios-ok {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
+    /* ================= 主页展示内容 ================= */
+    .container {
+      max-width: 960px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* 重播按钮栏 */
+    .replay-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .replay-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .replay-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-4px);
+    }
+
+    .replay-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 6px;
+    }
+
+    .replay-card p {
+      color: var(--muted);
+      font-size: 0.87rem;
+      line-height: 1.55;
+    }
+
+    .play-btn {
+      align-self: flex-start;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #080a0f;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    .play-btn:hover {
+      opacity: 0.9;
+      transform: scale(1.03);
+    }
+
+    .play-btn.retro {
+      background: #9bbc0f;
+      color: #0f380f;
+    }
+
+    .play-btn.bios {
+      background: #22c55e;
+      color: #052e16;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全屏开屏加载遮罩层 -->
+  <div id="preloader-overlay">
+    <!-- 1. 双开幕布 + 巨幅百分比计数器 -->
+    <div class="curtain-top"></div>
+    <div class="curtain-bottom"></div>
+    <div class="counter-box" id="counter-box">
+      <div class="counter-num" id="counter-num">000%</div>
+      <div class="counter-bar-track">
+        <div class="counter-bar-fill" id="counter-bar-fill"></div>
+      </div>
+      <div class="counter-label">INITIALIZING SHOWCASE...</div>
+    </div>
+
+    <!-- 2. 复古掌机绿幕开机画面 -->
+    <div class="retro-screen" id="retro-screen">
+      <div class="retro-logo" id="retro-logo">WEB BOY™</div>
+      <div class="retro-sub" id="retro-sub">© 2026 EFFECTS LAB ®</div>
+    </div>
+
+    <!-- 3. 赛博终端系统自检画面 -->
+    <div class="bios-screen" id="bios-screen">
+      <div class="bios-line">BIOS DATE 12/22/26 06:28:00 VER 4.02</div>
+      <div class="bios-line">CPU : NEURAL MOTION ENGINE @ 60.00 HZ</div>
+      <div class="bios-line">GPU : WEBGL & CSS COMPOSITOR LAYER ...... <span class="bios-ok">[ OK ]</span></div>
+      <div class="bios-line">MEM : 16384 MB PARTICLE BUFFER .......... <span class="bios-ok">[ OK ]</span></div>
+      <div class="bios-line">LOADING INTERACTIVE SHOWCASE MODULES ... <span class="bios-ok">[ DONE ]</span></div>
+      <div class="bios-line" style="margin-top: 12px; color: #38bdf8;">&gt; BOOTING INTERFACE...</div>
+    </div>
+  </div>
+
+  <!-- 主页展示内容 -->
+  <div class="container">
+    <header>
+      <span class="badge">EFFECT #23 · CREATIVE PRELOADERS</span>
+      <h1>创意开屏加载动画合集</h1>
+      <p>点击下方任意一张卡片的按钮，即可随时重新触发对应的全屏开屏加载演出</p>
+    </header>
+
+    <div class="replay-grid">
+      <!-- 卡片 1：双开幕布 -->
+      <div class="replay-card">
+        <div>
+          <h3>01 / 双开幕布 + 百分比跳动</h3>
+          <p>数字从 000% 缓动递增至 100%，进度条蓄满瞬间上下两扇深色幕布向两端丝滑拉开，消除传统网页加载白屏。</p>
+        </div>
+        <button class="play-btn" id="replay-curtain">▶ 重播双开幕布加载</button>
+      </div>
+
+      <!-- 卡片 2：复古掌机开机 -->
+      <div class="replay-card">
+        <div>
+          <h3>02 / 复古掌机像素开机</h3>
+          <p>还原经典掌机绿幕开机画面，像素 Logo 从顶部缓缓降落到底部中央，并使用 Web Audio API 实时合成清脆双音节“叮——”声。</p>
+        </div>
+        <button class="play-btn retro" id="replay-retro">▶ 重播复古掌机开机</button>
+      </div>
+
+      <!-- 卡片 3：赛博终端自检 -->
+      <div class="replay-card">
+        <div>
+          <h3>03 / 赛博终端 BIOS 自检</h3>
+          <p>逐行打印硬件内存检测与图形加速层挂载日志，适合极客作品集、命令行工具或赛博朋克主题网站。</p>
+        </div>
+        <button class="play-btn bios" id="replay-bios">▶ 重播终端自检开机</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const overlay = document.getElementById('preloader-overlay');
+    const counterBox = document.getElementById('counter-box');
+    const counterNum = document.getElementById('counter-num');
+    const counterBarFill = document.getElementById('counter-bar-fill');
+
+    const retroScreen = document.getElementById('retro-screen');
+    const retroLogo = document.getElementById('retro-logo');
+    const retroSub = document.getElementById('retro-sub');
+
+    const biosScreen = document.getElementById('bios-screen');
+    const biosLines = document.querySelectorAll('.bios-line');
+
+    let isPlaying = false;
+
+    // 使用 Web Audio API 实时合成掌机经典“叮——”双音节开机音效（无需外部音频文件）
+    function playRetroChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        // 第一音符 C6 (1046.5Hz) -> 第二音符 C7 (2093Hz)
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1046.5, now);
+        osc.frequency.setValueAtTime(2093.0, now + 0.11);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.65);
+      } catch (e) {
+        // 忽略浏览器自动播放策略限制
+      }
+    }
+
+    // 重置所有遮罩状态
+    function resetOverlay() {
+      overlay.classList.remove('is-hidden', 'curtain-open');
+      counterBox.style.display = 'none';
+      retroScreen.classList.remove('active');
+      retroScreen.style.opacity = '1';
+      retroLogo.classList.remove('dropped');
+      retroSub.classList.remove('visible');
+
+      biosScreen.classList.remove('active');
+      biosScreen.style.opacity = '1';
+      biosLines.forEach((line) => line.classList.remove('show'));
+    }
+
+    // ================= 1. 播放双开幕布 + 百分比跳动 =================
+    function playCurtainPreloader() {
+      if (isPlaying) return;
+      isPlaying = true;
+      resetOverlay();
+      counterBox.style.display = 'block';
+
+      let start = null;
+      const duration = 1450; // 1.45 秒加载完毕
+
+      function step(timestamp) {
+        if (!start) start = timestamp;
+        const elapsed = timestamp - start;
+        const rawProgress = Math.min(elapsed / duration, 1);
+        // 缓出曲线：前期快速跳动，接近 100% 时略微蓄力
+        const eased = 1 - Math.pow(1 - rawProgress, 3);
+        const pct = Math.floor(eased * 100);
+
+        counterNum.textContent = String(pct).padStart(3, '0') + '%';
+        counterBarFill.style.width = `${pct}%`;
+
+        if (rawProgress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          // 抵达 100% 后停顿 180ms 再拉开双开幕布
+          setTimeout(() => {
+            overlay.classList.add('curtain-open');
+            setTimeout(() => {
+              overlay.classList.add('is-hidden');
+              isPlaying = false;
+            }, 800);
+          }, 180);
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    // ================= 2. 播放复古掌机绿幕开机 =================
+    function playRetroPreloader() {
+      if (isPlaying) return;
+      isPlaying = true;
+      resetOverlay();
+      retroScreen.classList.add('active');
+
+      // 强制重绘后触发 Logo 从顶部缓缓落下
+      void retroLogo.offsetWidth;
+      retroLogo.classList.add('dropped');
+
+      // Logo 落定瞬间响起经典双音节“叮——”声并显示版权字样
+      setTimeout(() => {
+        playRetroChime();
+        retroSub.classList.add('visible');
+      }, 1150);
+
+      // 停留片刻后淡出进入主页
+      setTimeout(() => {
+        retroScreen.style.opacity = '0';
+        setTimeout(() => {
+          overlay.classList.add('is-hidden');
+          isPlaying = false;
+        }, 450);
+      }, 2150);
+    }
+
+    // ================= 3. 播放赛博终端 BIOS 自检 =================
+    function playBiosPreloader() {
+      if (isPlaying) return;
+      isPlaying = true;
+      resetOverlay();
+      biosScreen.classList.add('active');
+
+      biosLines.forEach((line, idx) => {
+        setTimeout(() => {
+          line.classList.add('show');
+        }, idx * 240);
+      });
+
+      const totalTime = biosLines.length * 240 + 550;
+      setTimeout(() => {
+        biosScreen.style.opacity = '0';
+        setTimeout(() => {
+          overlay.classList.add('is-hidden');
+          isPlaying = false;
+        }, 450);
+      }, totalTime);
+    }
+
+    // 页面首次打开自动播放默认双开幕布加载
+    window.addEventListener('DOMContentLoaded', playCurtainPreloader);
+
+    // 绑定三个重播按钮
+    document.getElementById('replay-curtain').addEventListener('click', playCurtainPreloader);
+    document.getElementById('replay-retro').addEventListener('click', playRetroPreloader);
+    document.getElementById('replay-bios').addEventListener('click', playBiosPreloader);
+  </script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>滚动文字逐字点亮特效 (Scroll Text Reveal) | Web Effects Showcase</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --card: #111520;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-x: hidden;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 顶部阅读点亮进度指示栏 */
+    .top-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(7, 9, 14, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hud-inner strong {
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f472b6);
+    }
+
+    /* 1. 首屏引导区 */
+    .intro-section {
+      min-height: 68vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 80px 20px 20px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: monospace;
+    }
+
+    .intro-section h1 {
+      font-size: clamp(2.1rem, 4.8vw, 3.4rem);
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+
+    .intro-section p {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 560px;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+
+    .scroll-hint {
+      font-family: monospace;
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 2px;
+      animation: pulseDown 1.6s infinite;
+    }
+
+    @keyframes pulseDown {
+      0%, 100% { transform: translateY(0); opacity: 0.7; }
+      50%      { transform: translateY(8px); opacity: 1; }
+    }
+
+    /* ================= 2. 第一部分：中央黏性主宣言（保持半透明暗灰底色） ================= */
+    .reveal-scroll-wrapper {
+      position: relative;
+      height: 320vh;
+    }
+
+    .sticky-reading-box {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+      background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.05), transparent 70%);
+    }
+
+    .manifesto-container {
+      max-width: 920px;
+      width: 100%;
+    }
+
+    .manifesto-text {
+      font-size: clamp(1.85rem, 4.2vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.48;
+      letter-spacing: 0.5px;
+      user-select: none;
+    }
+
+    /* 单个字符单元基础样式 */
+    .reveal-char {
+      color: #ffffff;
+      opacity: 0.14;
+      transition: opacity 0.08s linear, color 0.15s ease, text-shadow 0.15s ease;
+      will-change: opacity;
+    }
+
+    /* 第二部分（下方段落）未滚动到的文字设为完全透明隐藏 */
+    .js-flow-reveal .reveal-char {
+      opacity: 0;
+    }
+
+    /* 特殊关键词高亮色 */
+    .reveal-char.highlight-cyan.is-lit {
+      color: var(--accent);
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+    }
+
+    .reveal-char.highlight-pink.is-lit {
+      color: var(--pink);
+      text-shadow: 0 0 24px rgba(244, 114, 182, 0.45);
+    }
+
+    /* ================= 3. 第二部分：普通文档流段落（未滚动完全隐藏） ================= */
+    .flow-section {
+      padding: 90px 24px 120px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: #090c14;
+    }
+
+    .flow-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 64px;
+    }
+
+    .flow-tag {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--accent);
+      letter-spacing: 1.5px;
+      margin-bottom: 14px;
+      display: block;
+    }
+
+    .flow-paragraph {
+      font-size: clamp(1.45rem, 3vw, 2.2rem);
+      font-weight: 700;
+      line-height: 1.6;
+    }
+
+    /* 底部原理摘要 */
+    .info-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .info-bar strong {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部阅读点亮进度指示栏 -->
+  <div class="top-hud">
+    <div class="hud-inner">
+      <span>EFFECT #21 · SCROLL TEXT REVEAL</span>
+      <span>LIT PROGRESS: <strong id="hud-pct">0%</strong></span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- 首屏引导区 -->
+  <section class="intro-section">
+    <span class="badge">SCROLL-DRIVEN · CHARACTER OPACITY REVEAL</span>
+    <h1>滚动文字逐字点亮特效</h1>
+    <p>向下滑动鼠标滚轮：第一部分保留半透明底字逐步点亮，第二部分未滚动到的文字则完全透明隐形</p>
+    <div class="scroll-hint">↓ 向下滚动开始阅读 ↓</div>
+  </section>
+
+  <!-- 第一部分：中央黏性主宣言（保持半透明暗灰未点亮状态） -->
+  <section class="reveal-scroll-wrapper" id="sticky-wrapper">
+    <div class="sticky-reading-box">
+      <div class="manifesto-container">
+        <p class="manifesto-text" id="sticky-manifesto"
+           data-cyan="交互动效|灵魂|生命力"
+           data-pink="每一次滑动|惊艳体验">
+          优秀的网页设计不仅在于静态排版，更在于赋予界面流动的交互动效与灵魂。当用户滚动页面时，每一个字符都被赋予了生命力，将每一次滑动转化为沉浸式的惊艳体验。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第二部分：普通文档流段落（未滚动到的文字完全透明隐藏） -->
+  <section class="flow-section">
+    <div class="flow-inner">
+      <div>
+        <span class="flow-tag">PART 02 · FLOW MODE（未滚动到的文字完全隐藏透明）</span>
+        <p class="flow-paragraph js-flow-reveal" data-cyan="零重排|60FPS">
+          在普通长文章阅读流中，我们同样可以通过计算段落包围盒与屏幕中心线的相对位置，让未抵达阅读位置的文字保持完全透明隐藏，随滚动逐字自然浮现，全程零重排保持 60FPS 丝滑帧率。
+        </p>
+      </div>
+
+      <div class="info-bar">
+        <span><strong>第一部分：</strong> baseOpacity = 0.14（保留半透明轮廓逐字点亮）</span>
+        <span><strong>第二部分：</strong> baseOpacity = 0.00（未滚动到完全隐形，随滚动逐字浮现）</span>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // 1. 将目标段落拆分为单个字符 <span> 并标记关键词高亮类
+    function splitTextToSpans(element) {
+      const rawText = element.textContent.trim();
+      const cyanWords = (element.getAttribute('data-cyan') || '').split('|').filter(Boolean);
+      const pinkWords = (element.getAttribute('data-pink') || '').split('|').filter(Boolean);
+
+      const chars = Array.from(rawText);
+      const colorMap = new Array(chars.length).fill('');
+
+      cyanWords.forEach((word) => {
+        let startIdx = rawText.indexOf(word);
+        while (startIdx !== -1) {
+          for (let k = 0; k < word.length; k++) colorMap[startIdx + k] = 'highlight-cyan';
+          startIdx = rawText.indexOf(word, startIdx + 1);
+        }
+      });
+
+      pinkWords.forEach((word) => {
+        let startIdx = rawText.indexOf(word);
+        while (startIdx !== -1) {
+          for (let k = 0; k < word.length; k++) colorMap[startIdx + k] = 'highlight-pink';
+          startIdx = rawText.indexOf(word, startIdx + 1);
+        }
+      });
+
+      element.innerHTML = '';
+      const spans = chars.map((ch, idx) => {
+        const span = document.createElement('span');
+        span.className = `reveal-char ${colorMap[idx]}`.trim();
+        span.textContent = ch;
+        element.appendChild(span);
+        return span;
+      });
+
+      return spans;
+    }
+
+    // 初始化第一部分（黏性主宣言）与第二部分（普通文档流段落）
+    const stickyWrapper = document.getElementById('sticky-wrapper');
+    const stickyManifesto = document.getElementById('sticky-manifesto');
+    const stickySpans = splitTextToSpans(stickyManifesto);
+
+    const flowParagraphs = Array.from(document.querySelectorAll('.js-flow-reveal')).map((el) => ({
+      el,
+      spans: splitTextToSpans(el)
+    }));
+
+    const hudPct = document.getElementById('hud-pct');
+    const progressFill = document.getElementById('progress-fill');
+
+    // 2. 支持传入不同的基础透明度 baseOpacity（第一部分 0.14，第二部分 0）
+    function applyRevealProgress(spans, progress, baseOpacity) {
+      const total = spans.length;
+      const feather = 1.6 / total;
+
+      for (let i = 0; i < total; i++) {
+        const charStart = i / total;
+        const localProgress = progress <= 0
+          ? 0
+          : Math.max(0, Math.min(1, (progress - charStart) / feather));
+
+        const opacity = baseOpacity + localProgress * (1 - baseOpacity);
+        spans[i].style.opacity = opacity.toFixed(3);
+
+        if (localProgress > 0.65) {
+          spans[i].classList.add('is-lit');
+        } else {
+          spans[i].classList.remove('is-lit');
+        }
+      }
+    }
+
+    // 3. 监听滚动事件并同步驱动两组文字
+    let ticking = false;
+
+    function updateOnScroll() {
+      // A. 第一部分：保持 0.14 半透明底色逐字点亮
+      const rect = stickyWrapper.getBoundingClientRect();
+      const scrollable = stickyWrapper.offsetHeight - window.innerHeight;
+      if (scrollable > 0) {
+        const progress = Math.max(0, Math.min(1, -rect.top / scrollable));
+        applyRevealProgress(stickySpans, progress, 0.14);
+
+        const pct = Math.round(progress * 100);
+        hudPct.textContent = `${pct}%`;
+        progressFill.style.width = `${pct}%`;
+      }
+
+      // B. 第二部分：未滚动到的文字完全隐藏透明 (baseOpacity = 0)
+      const vh = window.innerHeight;
+      flowParagraphs.forEach(({ el, spans }) => {
+        const pRect = el.getBoundingClientRect();
+        const startTrigger = vh * 0.82;
+        const endTrigger = vh * 0.30;
+        const flowProgress = Math.max(0, Math.min(1, (startTrigger - pRect.top) / (startTrigger - endTrigger)));
+        applyRevealProgress(spans, flowProgress, 0);
+      });
+
+      ticking = false;
+    }
+
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        requestAnimationFrame(updateOnScroll);
+        ticking = true;
+      }
+    }, { passive: true });
+
+    // 初始化执行一次
+    updateOnScroll();
+  </script>
+</body>
+</html>
